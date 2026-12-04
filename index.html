@@ -81,12 +81,22 @@ a.btn{text-decoration:none}
   font-weight:600;cursor:pointer}
 .m-off{background:#232340;color:var(--text);border:1px solid var(--border)!important}
 .m-ok{background:var(--teal);color:#04222a}
-.vwrap{height:210px;width:60px;margin:0 auto;position:relative;touch-action:none}
-.heatTrack{position:absolute;top:14px;bottom:14px;left:50%;width:8px;transform:translateX(-50%);
-  background:#2a2a3e;border-radius:4px}
-.heatFill{position:absolute;bottom:0;left:0;width:100%;height:0%;background:var(--teal);border-radius:4px}
-.heatThumb{position:absolute;left:50%;width:24px;height:24px;border-radius:50%;
-  background:var(--teal);box-shadow:0 0 10px rgba(38,198,218,.6);transform:translate(-50%,50%)}
+.vwrap{height:210px;width:60px;margin:0 auto;position:relative}
+.vwrap input{position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%) rotate(-90deg);
+  width:190px;margin:0;cursor:pointer}
+input[type=range].heat{
+  -webkit-appearance:none;appearance:none;height:8px;border-radius:4px;
+  background:#2a2a3e;outline:none;
+}
+input[type=range].heat::-webkit-slider-thumb{
+  -webkit-appearance:none;width:24px;height:24px;border-radius:50%;
+  background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
+}
+input[type=range].heat::-moz-range-thumb{
+  width:24px;height:24px;border:none;border-radius:50%;
+  background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
+}
 #connPill{position:fixed;top:10px;right:10px;z-index:30;background:#232340;
   border:1px solid var(--border);color:#a0a0c0;border-radius:20px;
   padding:5px 14px;font-size:.8em;font-weight:600;cursor:pointer}
@@ -99,33 +109,8 @@ a.btn{text-decoration:none}
   user-select:text;-webkit-user-select:text}
 #appOverlay input:focus{border-color:var(--blue)}
 #appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
+.vwrap,.vwrap input{touch-action:none}
 #heatOverlay{touch-action:none}
-
-
-/* --- BLE-настройки --- */
-.ble-x{ cursor:pointer; font-size:1.4em; color:#808098 }
-.ble-hint{ color:#808098; font-size:.9em; margin:10px 0 14px }
-.ble-btn{ width:100%; margin-top:6px }
-.overlay.full{ background:var(--bg); align-items:stretch; justify-content:stretch }
-.overlay.full > .spWrap{ overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y }
-.spWrap{ width:100%; max-width:700px; margin:0 auto; padding:18px 14px 50px }
-.spTop{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
-.spTop .t{ font-size:1.15em; font-weight:600 }
-.spNav{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; min-height:40px }
-.spBack{ background:#20203a; border:1px solid var(--border); color:var(--blue); border-radius:8px; padding:9px 16px; font-size:1em; cursor:pointer }
-.sp-card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 16px; margin-bottom:10px }
-.sp-card h2{ font-size:1.05em; font-weight:600; color:#a0a0c0; margin-bottom:12px }
-.sp-link{ display:block; text-align:center; margin-top:4px; color:var(--blue); text-decoration:none; font-weight:500 }
-.sp-card .bf-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin:10px 0; font-size:.95em }
-.sp-card .bf-row > span{ flex:1; line-height:1.35 }
-.sp-card input, .sp-card select{ background:var(--track); border:1px solid var(--border); color:#fff; border-radius:6px; padding:8px; font-size:1em; outline:none }
-.sp-card input[type=number]{ width:110px; text-align:right }
-.sp-card input[type=text]{ width:170px }
-.sp-card select{ width:170px }
-.sp-card input:focus, .sp-card select:focus{ border-color:var(--blue) }
-.save-btn{ background:var(--blue); color:#fff; border:none; border-radius:8px; padding:12px 24px; font-size:1em; font-weight:600; cursor:pointer; margin-top:10px; width:100% }
-.save-btn:active{ background:#1976D2 }
-.sp-note{ color:#808098; font-size:.82em; margin:2px 0 8px; line-height:1.35 }
 
 </style>
 </head>
@@ -268,7 +253,7 @@ a.btn{text-decoration:none}
 <div class="overlay hidden" id="heatOverlay">
   <div class="modal">
     <div class="m-title" id="heatTitle">Сиденье 1</div>
-    <div class="vwrap" id="heatWrap"><div class="heatTrack" id="heatTrack"><div class="heatFill" id="heatFill"></div><div class="heatThumb" id="heatThumb"></div></div></div>
+    <div class="vwrap"><input type="range" class="heat" id="heatSlider" min="0" max="100" value="0"></div>
     <div class="m-val"><span id="heatVal">0</span>%</div>
     <div class="m-btns">
       <button class="m-off" onclick="heatOff()">Выкл</button>
@@ -329,27 +314,12 @@ function cmd(u){
 
 function holdBtn(id, url){
   var el = document.getElementById(id);
-  var active = false, sx = 0, sy = 0;
   el.addEventListener('pointerdown', function(e){
     e.preventDefault();
-    active = true; sx = e.clientX; sy = e.clientY;
     rawSend(url + '1', function(t){ if (t === '1') el.classList.add('on'); });
   });
-  el.addEventListener('pointermove', function(e){
-    // палец уехал — это был скролл, а не нажатие: отмена
-    if (active && Math.hypot(e.clientX - sx, e.clientY - sy) > 12){
-      active = false;
-      rawSend(url + '0');
-      el.classList.remove('on');
-    }
-  });
   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
-    el.addEventListener(ev, function(){
-      if (!active) return;
-      active = false;
-      rawSend(url + '0');
-      el.classList.remove('on');
-    });
+    el.addEventListener(ev, function(){ rawSend(url + '0'); });
   });
 }
 holdBtn('btnHorn', '/horn?v=');
@@ -370,34 +340,23 @@ function setLight(ch){
 
 var bigbtn = document.getElementById('bigbtn');
 var pressTimer = null, longFired = false;
-var downX = 0, downY = 0, scrolled = false;
 bigbtn.addEventListener('pointerdown', function(e){
   e.preventDefault();
-  longFired = false; scrolled = false;
-  downX = e.clientX; downY = e.clientY;
+  longFired = false;
   pressTimer = setTimeout(function(){
     longFired = true;
     if (ign) cmd('/ignonly');
   }, holdMs);
 });
-bigbtn.addEventListener('pointermove', function(e){
-  // палец уехал — это скролл: таймер сбрасываем, команду не шлём
-  if (!scrolled && Math.hypot(e.clientX - downX, e.clientY - downY) > 12){
-    scrolled = true;
-    clearTimeout(pressTimer);
-  }
-});
 bigbtn.addEventListener('pointerup', function(){
   clearTimeout(pressTimer);
-  if (!longFired && !scrolled) cmd(ign ? '/stop' : '/start');
+  if (!longFired) cmd(ign ? '/stop' : '/start');
 });
 bigbtn.addEventListener('pointercancel', function(){ clearTimeout(pressTimer); });
 bigbtn.addEventListener('pointerleave', function(){ clearTimeout(pressTimer); });
 
 var overlay = document.getElementById('heatOverlay');
-var heatTrack = document.getElementById('heatTrack');
-var heatFill = document.getElementById('heatFill');
-var heatThumb = document.getElementById('heatThumb');
+var slider = document.getElementById('heatSlider');
 
 var bodyPrevOverflow = '';
 function lockBody(){ bodyPrevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; }
@@ -412,7 +371,8 @@ function openHeat(n){
   curHeat = n;
   document.getElementById('heatTitle').textContent = (n === 3) ? 'Руль' : 'Сиденье ' + n;
   var p = (n === 3) ? steerPct : seatPct[n-1];
-  setHeatUI(p);
+  slider.value = p;
+  document.getElementById('heatVal').textContent = p;
   overlay.classList.remove('hidden');
 }
 function closeHeat(){
@@ -424,43 +384,12 @@ function heatOff(){
   if (curHeat === 3) steerPct = 0; else seatPct[curHeat-1] = 0;
   closeHeat();
 }
-// свой вертикальный ползунок (без повёрнутого инпута): ничто не дерётся
-// с нативным перетаскиванием — элемент не range, поведение только наше.
-// Значение считается по вертикали относительно реального следа дорожки:
-// низ = 0%, верх = 100%. Во время движения меняется только цифра,
-// команда уходит один раз при отпускании пальца.
-function setHeatUI(v){
-  v = Math.min(100, Math.max(0, v));
-  heatFill.style.height = v + '%';
-  heatThumb.style.bottom = 'calc(' + v + '% - 12px)';
-  document.getElementById('heatVal').textContent = v;
-}
-function heatSetFromEvent(e){
-  var r = heatTrack.getBoundingClientRect();
-  var v = Math.round((r.bottom - e.clientY) / (r.height || 1) * 100);
-  setHeatUI(v);
-}
-var dragHeat = false;
-var heatWrap = document.getElementById('heatWrap');
-heatWrap.addEventListener('pointerdown', function(e){
-  dragHeat = true;
-  try { heatWrap.setPointerCapture(e.pointerId); } catch(_) {}
-  heatSetFromEvent(e);
-  e.preventDefault();
+slider.addEventListener('input', function(){
+  document.getElementById('heatVal').textContent = slider.value;
 });
-heatWrap.addEventListener('pointermove', function(e){
-  if (!dragHeat) return;
-  heatSetFromEvent(e);
-  e.preventDefault();
-});
-['pointerup','pointercancel'].forEach(function(ev){
-  heatWrap.addEventListener(ev, function(){
-    if (!dragHeat) return;
-    dragHeat = false;
-    var v = parseInt(document.getElementById('heatVal').textContent);
-    heatCmd(curHeat, v);
-    if (curHeat === 3) steerPct = v; else seatPct[curHeat-1] = v;
-  });
+slider.addEventListener('change', function(){
+  heatCmd(curHeat, parseInt(slider.value));
+  if (curHeat === 3) steerPct = parseInt(slider.value); else seatPct[curHeat-1] = parseInt(slider.value);
 });
 
 function refreshOld(){
@@ -473,14 +402,6 @@ setInterval(refresh, 1000);
 </script>
 <script>
 
-var heatEnd = 0, s1End = 0, s2End = 0, stEnd = 0, appliedRef = null;
-function heatLabel(p, end){
-  if (!(p > 0)) return '';
-  var now = Date.now();
-  if (end > now) return p + '% · ' + fmt(Math.max(0, Math.ceil((end - now) / 1000)));
-  return p + '%';
-}
-
 function applyState(d){
       ign = !!d.ign;
       radio = !!d.radio;
@@ -491,13 +412,6 @@ function applyState(d){
       seatPct[1] = d.seat2;
       steerPct = d.steer;
       holdMs = d.holdMs || 1000;
-      if (d !== appliedRef){
-        appliedRef = d;
-        heatEnd = (d.auto && d.autoSec > 0) ? Date.now() + d.autoSec * 1000 : 0;
-        s1End   = d.seat1 > 0 ? Date.now() + d.s1sec * 1000 : 0;
-        s2End   = d.seat2 > 0 ? Date.now() + d.s2sec * 1000 : 0;
-        stEnd   = d.steer > 0 ? Date.now() + d.stsec * 1000 : 0;
-      }
 
       var cls = 'bigbtn';
       if (d.gen && d.ign) cls += ' run';
@@ -508,9 +422,9 @@ function applyState(d){
 
       var w = document.getElementById('warm');
       if (d.auto && d.autoSec > 0) {
-        document.getElementById('warmLeft').textContent = fmt(Math.max(0, Math.ceil((heatEnd - Date.now()) / 1000)));
+        document.getElementById('warmLeft').textContent = fmt(d.autoSec);
         w.classList.remove('hidden');
-      } else { w.classList.add('hidden'); heatEnd = 0; }
+      } else w.classList.add('hidden');
 
       var rs = document.getElementById('runst');
       if (d.autoSt == 1) {
@@ -536,15 +450,15 @@ function applyState(d){
 
       var b1 = document.getElementById('seat1'), p1 = seatPct[0];
       b1.classList.toggle('on', p1 > 0);
-      document.getElementById('seat1t').textContent = heatLabel(p1, s1End);
+      document.getElementById('seat1t').textContent = p1 > 0 ? (p1 + '% · ' + fmt(d.s1sec)) : '';
 
       var b2 = document.getElementById('seat2'), p2 = seatPct[1];
       b2.classList.toggle('on', p2 > 0);
-      document.getElementById('seat2t').textContent = heatLabel(p2, s2End);
+      document.getElementById('seat2t').textContent = p2 > 0 ? (p2 + '% · ' + fmt(d.s2sec)) : '';
 
       var b3 = document.getElementById('steer'), p3 = steerPct;
       b3.classList.toggle('on', p3 > 0);
-      document.getElementById('steert').textContent = heatLabel(p3, stEnd);
+      document.getElementById('steert').textContent = p3 > 0 ? (p3 + '% · ' + fmt(d.stsec)) : '';
       document.getElementById('btnHorn').classList.toggle('on', !!(d.steerStat & 1));
       document.getElementById('btnWash').classList.toggle('on', !!(d.steerStat & 2));
       document.getElementById('turnL').classList.toggle('on', !!(d.steerStat & 4));
@@ -687,12 +601,12 @@ function saveAppCfg(){
 }
 document.getElementById('connPill').addEventListener('click', openAppCfg);
 
-/* --- настройки платы: рядом с машиной — веб-страницы платы, иначе — Bluetooth --- */
+/* --- настройки платы — только рядом с машиной --- */
 var navLink = document.querySelector('a[href="/settings"]');
 if (navLink) navLink.addEventListener('click', function(e){
   if (!direct){
     e.preventDefault();
-    bleOpen();
+    alert('Настройки доступны только рядом с машиной. Подключитесь к точке доступа платы (' + BASE + ').');
   }
 });
 
@@ -704,617 +618,6 @@ document.getElementById('heatOverlay').addEventListener('touchmove', function(e)
 updatePill();
 refresh();
 
-</script>
-
-<div class="overlay full hidden" id="bleOverlay">
-  <div class="spWrap">
-    <div class="spTop"><span class="t">Настройки платы</span><span class="ble-x" id="bleClose">×</span></div>
-    <div class="topics" id="bleStatus"></div>
-
-    <div id="bleGate">
-      <div class="ble-hint">Подключение по Bluetooth к плате (имя вида RCAR-…). Нужен Chrome/Edge на Android и включённый Bluetooth.</div>
-      <button class="m-ok ble-btn" id="bleScan">Подключиться к плате</button>
-    </div>
-
-    <div id="bleAuth" class="hidden">
-      <label>Пароль настроек</label>
-      <input id="blePass" type="password" autocomplete="off">
-      <div class="m-btns" style="margin-top:12px"><button class="m-ok" id="bleAuthBtn">Войти</button></div>
-    </div>
-
-    <div id="bleMain" class="hidden">
-      <div class="spNav">
-        <button class="spBack hidden" id="spBack">&#8592; Настройки</button>
-        <button class="spBack" id="spReload">&#8635; Перечитать</button>
-      </div>
-
-      <div id="spHub">
-        <div class="sp-card"><h2>Запуск двигателя</h2><a class="sp-link" data-page="run">&#8594; Тайминги и действия кнопок</a></div>
-        <div class="sp-card"><h2>Подогрев сидений</h2><a class="sp-link" data-page="heat">&#8594; Сиденья и руль</a></div>
-        <div class="sp-card"><h2>Поворотники, гудок, омыватель</h2><a class="sp-link" data-page="rel">&#8594; Реле, гудок, омыватель фар</a></div>
-        <div class="sp-card"><h2>Сигнализация</h2><a class="sp-link" data-page="sig">&#8594; Вспышки и подсветка</a></div>
-        <div class="sp-card"><h2>Бесключевой доступ</h2><a class="sp-link" data-page="key">&#8594; Маячки и пороги</a></div>
-      </div>
-
-      <div id="spPages"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-/* ============ Настройки платы · Bluetooth (Web Bluetooth) ============ */
-var BLE_SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-var BLE_WR='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-var BLE_NOT='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-var BLE_DEV=null, BLE_W=null, BLE_N=null, BLE_BUF='', BLE_PEND=null, BLE_TAB='run';
-
-var ACTS = ['ничего', 'магнитола', 'зажигание', 'автозапуск', 'всё выкл', 'выкл только зажигание', 'багажник', 'зажигание+стартер'];
-var CONDS = ['любое состояние','всё выкл','только генератор','генератор + зажигание','зажигание','магнитола','зажигание + магнитола'];
-var OPT3 = ['выключено','1 раз','2 раза','3 раза'];
-var OPTC = ['выкл','веб','кнопки','веб+кнопки'];
-var BOOL2 = ['нет','да'];
-
-// формат: [GET-ключ|SET-ключ, подпись, тип n/s/c/t, min, max, step, опции]
-var RUN_F = [
-  ['starter','Стартер, с','n',1,10,.5],
-  ['crank','Пауза перед стартером, с','n',.5,10,.5],
-  ['attempts','Попытки запуска','n',1,5,1],
-  ['autoRun','Автозапуск, мин','n',1,240,1],
-  ['radioDelay','Магнитола после пуска, с','n',0,120,1],
-  ['alarmWin','Окно сигнализации, с','n',1,60,1],
-  ['longP','Длинное нажатие, с','n',1,6,.5],
-  ['vLongP','Очень длинное нажатие, с','n',3,10,.5],
-  ['exitPulse','Импульс кнопки выхода, с','n',.1,2,.1],
-  ['blinkPulse','Импульс поворотников, с','n',.05,.5,.05],
-  ['prOn','Аварийка при прогреве · вкл, мс','n',50,2000,50],
-  ['prOff','Аварийка при прогреве · выкл, мс','n',50,2000,50],
-  ['wHoldMs','Большая кнопка · удержание, мс','n',300,5000,100],
-  ['brkHold','При тормозе · длительность, мс','n',100,3000,50],
-  ['wHoldAct','Большая кнопка · удержание','s'],
-  ['bShort','Физ. кнопка · короткое','s'],
-  ['bLong','Физ. кнопка · длинное','s'],
-  ['bVLong','Физ. кнопка · очень длинное','s'],
-  ['bOnIgn','Физ. кнопка · при зажигании','s'],
-  ['brkMode','При тормозе · режим','c',['мгновенно','по длительности']],
-  ['brkAct','При тормозе · нажатие','s'],
-  ['brkShort','При тормозе · короткое','s'],
-  ['brkLong','При тормозе · длинное','s']
-];
-var REL_F = [
-  ['blOn','Поворотники · вкл, мс','n',50,2000,50],
-  ['blOff','Поворотники · выкл, мс','n',50,2000,50],
-  ['blinkMode','Мигание поворотников','c',['резко','плавно']],
-  ['hornT','Гудок, мс','n',100,60000,100],
-  ['flashMs','Вспышка дальним, мс','n',100,10000,100],
-  ['turnThr','Порог поворотника, мс','n',100,5000,50],
-  ['wmWhile','Омыватель вручную · пока нажата кнопка','c',null,null,null,BOOL2],
-  ['wmBeam','Омыватель вручную · вместе с ближним','c',null,null,null,BOOL2],
-  ['wmMs','Омыватель вручную · время, мс','n',100,10000,100],
-  ['waBeam','Омыватель авто · вместе с ближним','c',null,null,null,BOOL2],
-  ['waHold','Омыватель авто · удержание, мс','n',100,10000,100],
-  ['waMs','Омыватель авто · время, мс','n',100,10000,100]
-];
-var SIG_F = [
-  ['trunk|alTrunk','При багажнике','c',null,null,null,OPT3],
-  ['open|alOpen','При открытии (веб)','c',null,null,null,OPT3],
-  ['close|alClose','При закрытии (веб)','c',null,null,null,OPT3],
-  ['confOn','Подтверждение · вкл, мс','n',50,2000,50],
-  ['confPause','Подтверждение · пауза, мс','n',50,2000,50],
-  ['cuMode|cfUMode','Комфорт при открытии','c',null,null,null,OPTC],
-  ['cuSec|cfUSec','Комфорт при открытии, с','n',0,300,1],
-  ['clMode|cfLMode','Комфорт при закрытии','c',null,null,null,OPTC],
-  ['clSec|cfLSec','Комфорт при закрытии, с','n',0,300,1]
-];
-var HEAT_F = [
-  ['seatTime','Сиденья · макс. время, мин','n',1,240,1],
-  ['steerTime','Руль · макс. время, мин','n',1,240,1],
-  ['sLow','Сиденья · низкая, %','n',0,100,5],
-  ['sMid','Сиденья · средняя, %','n',0,100,5],
-  ['sHigh','Сиденья · высокая, %','n',0,100,5],
-  ['stLow|stlow','Руль · низкая, %','n',0,100,5],
-  ['stMid|stmid','Руль · средняя, %','n',0,100,5],
-  ['stHigh|sthigh','Руль · высокая, %','n',0,100,5]
-];
-
-function mkRow(id,label,type,min,max,step,opts){
-  var wrap = document.createElement('label'); wrap.className = 'bf-row';
-  var sp = document.createElement('span'); sp.textContent = label;
-  var inp;
-  if (type === 'c' || type === 's'){
-    inp = document.createElement('select');
-    var list = (type === 's') ? ACTS : (opts || []);
-    list.forEach(function(o, idx){
-      var op = document.createElement('option');
-      op.value = idx; op.textContent = o;
-      inp.appendChild(op);
-    });
-  } else {
-    inp = document.createElement('input');
-    inp.type = (type === 't') ? 'text' : 'number';
-    if (type === 'n'){
-      if (min != null) inp.min = min;
-      if (max != null) inp.max = max;
-      if (step != null) inp.step = step;
-      inp.inputMode = 'decimal';
-    }
-    if (type === 't') inp.spellcheck = false;
-  }
-  inp.id = id;
-  wrap.appendChild(sp); wrap.appendChild(inp);
-  return wrap;
-}
-
-function buildTabs(){
-  var defs = { run: RUN_F, rel: REL_F, sig: SIG_F, heat: HEAT_F };
-  for (var t in defs){
-    var pane = document.getElementById('pane-' + t);
-    pane.innerHTML = '';
-    defs[t].forEach(function(f){
-      var parts = f[0].split('|');
-      var row = mkRow(parts[0], f[1], f[2], f[3], f[4], f[5], f[6]);
-      row.dataset.set = parts[1] || parts[0];
-      pane.appendChild(row);
-    });
-  }
-  buildKeyTab();
-}
-
-function buildKeyTab(){
-  var pane = document.getElementById('pane-key');
-  pane.innerHTML = '';
-  pane.appendChild(mkRow('kenOn','Бесключевой доступ включён','c',null,null,null,BOOL2));
-  pane.appendChild(mkRow('kGrace','Грейс-задержка закрытия, с (5–60)','n',5,60,1));
-  for (var i = 1; i <= 5; i++){
-    var card = document.createElement('div'); card.className = 'bk-card';
-    var head = document.createElement('div'); head.className = 'bk-head';
-    head.textContent = 'Человек ' + i; card.appendChild(head);
-    card.appendChild(mkRow('ken' + i,'Включён','c',null,null,null,BOOL2));
-    card.appendChild(mkRow('kn' + i,'Имя (до 16 символов)','t'));
-    card.appendChild(mkRow('ku' + i,'UUID маяка — 32 hex-символа','t'));
-    card.appendChild(mkRow('km' + i,'Major (0 — любой)','n',0,65535,1));
-    card.appendChild(mkRow('kr' + i,'Порог входа, дБм. От −40 (машина прямо у человека) до −90 (граница приёма); типично −65…−80','n',-100,-30,1));
-    card.appendChild(mkRow('kq' + i,'Порог выхода, дБм. Ставь на 5–15 слабее входного — защита от «щёлканья» на границе зоны','n',-100,-30,1));
-    card.appendChild(mkRow('kt' + i,'Подтверждение входа, с (сколько маяк выше порога, прежде чем замки откроются)','n',1,15,1));
-    card.appendChild(mkRow('kto' + i,'Подтверждение выхода, с','n',1,30,1));
-    card.appendChild(mkRow('kc' + i,'Открывать при','c',null,null,null,CONDS));
-    card.appendChild(mkRow('kd' + i,'Закрывать при','c',null,null,null,CONDS));
-    pane.appendChild(card);
-  }
-}
-
-function setVal(id, v){
-  var el = document.getElementById(id); if (!el) return;
-  if (el.tagName === 'SELECT'){
-    var n = Number(v); if (isNaN(n)) n = v ? 1 : 0;
-    el.value = String(n);
-  } else if (el.type === 'number'){
-    el.value = v;
-  } else {
-    el.value = (v == null) ? '' : v;
-  }
-}
-
-function fillPane(t, data){
-  if (!data) return;
-  var pane = document.getElementById('pane-' + t);
-  pane.querySelectorAll('.bf-row').forEach(function(row){
-    var inp = row.querySelector('input,select');
-    var v = data[inp.id];
-    if (v === undefined) return;
-    setVal(inp.id, v);
-  });
-}
-
-function fillKey(d){
-  if (!d) return;
-  setVal('kenOn', d.kenOn); setVal('kGrace', d.kGrace);
-  (d.users || []).forEach(function(u, idx){
-    var i = idx + 1;
-    setVal('ken' + i, u.on);
-    setVal('kn' + i, u.name || '');
-    setVal('ku' + i, u.uuid || '');
-    setVal('km' + i, u.major);
-    setVal('kr' + i, u.rin);
-    setVal('kq' + i, u.rout);
-    setVal('kt' + i, u.tin);
-    setVal('kto' + i, u.tout);
-    setVal('kc' + i, u.copen);
-    setVal('kd' + i, u.cclose);
-  });
-}
-
-function collectKey(){
-  var o = {};
-  o.kenOn  = Number(document.getElementById('kenOn').value);
-  o.kGrace = Number(document.getElementById('kGrace').value);
-  for (var i = 1; i <= 5; i++){
-    var uuid = (document.getElementById('ku' + i).value || '').trim().toLowerCase();
-    if (uuid && !/^[0-9a-f]{32}$/.test(uuid)) throw new Error('UUID человека ' + i + ' — нужно ровно 32 hex-символа');
-    o['ken' + i]    = Number(document.getElementById('ken' + i).value);
-    o['kn' + i]     = document.getElementById('kn' + i).value.trim().substring(0, 16);
-    o['ku' + i]     = uuid;
-    o['km' + i]     = Number(document.getElementById('km' + i).value);
-    o['krIn' + i]   = Number(document.getElementById('kr' + i).value);
-    o['krOut' + i]  = Number(document.getElementById('kq' + i).value);
-    o['ktIn' + i]   = Number(document.getElementById('kt' + i).value);
-    o['ktOut' + i]  = Number(document.getElementById('kto' + i).value);
-    o['kcOpen' + i] = Number(document.getElementById('kc' + i).value);
-    o['kcClose' + i] = Number(document.getElementById('kd' + i).value);
-  }
-  return o;
-}
-
-function bleStatus(t){ document.getElementById('bleStatus').textContent = t; }
-function bleOpen(){ document.getElementById('bleOverlay').classList.remove('hidden'); }
-function bleClose(){ document.getElementById('bleOverlay').classList.add('hidden'); }
-
-async function bleWrite(str){
-  var enc = new TextEncoder().encode(str);
-  for (var i = 0; i < enc.length; i += 20){
-    var part = enc.subarray(i, Math.min(i + 20, enc.length));
-    if (BLE_W.writeValueWithoutResponse) await BLE_W.writeValueWithoutResponse(part);
-    else await BLE_W.writeValue(part);
-  }
-}
-
-function bleNotify(text){
-  BLE_BUF += text;
-  if (BLE_BUF.length > 8192) BLE_BUF = BLE_BUF.slice(-4096);
-  if (!BLE_PEND) return;
-  var t = BLE_BUF.trim();
-  if (BLE_PEND.json){
-    try {
-      var o = JSON.parse(t);
-      var p = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
-      p.res(o);
-    } catch(e) {}
-  } else {
-    if (t.indexOf('ERR') >= 0){
-      var p2 = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
-      p2.rej(new Error('плата отказала (проверь пароль)'));
-    } else if (t.indexOf('OK') >= 0 || t.indexOf('PONG') >= 0){
-      var p3 = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
-      p3.res(true);
-    }
-  }
-}
-
-function bleCmd(line, wantJson){
-  return new Promise(function(res, rej){
-    if (!BLE_W) return rej(new Error('нет подключения'));
-    BLE_BUF = '';
-    BLE_PEND = { res: res, rej: rej, json: !!wantJson };
-    bleWrite(line + '\n');
-    setTimeout(function(){
-      if (BLE_PEND){ var p = BLE_PEND; BLE_PEND = null; p.rej(new Error('плата не ответила')); }
-    }, 4000);
-  });
-}
-
-async function bleConnect(){
-  if (!navigator.bluetooth){
-    bleStatus('Web Bluetooth недоступен: нужен Chrome или Edge на Android');
-    return;
-  }
-  try{
-    bleStatus('Ищем плату…');
-    BLE_DEV = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'RCAR-' }],
-      optionalServices: [BLE_SVC]
-    });
-    BLE_DEV.addEventListener('gattserverdisconnected', function(){
-      BLE_W = null; BLE_N = null;
-      document.getElementById('bleGate').classList.remove('hidden');
-      document.getElementById('bleAuth').classList.add('hidden');
-      document.getElementById('bleMain').classList.add('hidden');
-      bleStatus('Отключено от платы');
-    });
-    var srv = await BLE_DEV.gatt.connect();
-    var svc = await srv.getPrimaryService(BLE_SVC);
-    BLE_W = await svc.getCharacteristic(BLE_WR);
-    BLE_N = await svc.getCharacteristic(BLE_NOT);
-    await BLE_N.startNotifications();
-    BLE_N.addEventListener('characteristicvaluechanged', function(e){
-      bleNotify(new TextDecoder().decode(e.target.value));
-    });
-    bleStatus('Подключено. Введите пароль настроек');
-    document.getElementById('bleGate').classList.add('hidden');
-    document.getElementById('bleAuth').classList.remove('hidden');
-  } catch(e){
-    bleStatus('Не удалось: ' + (e && e.message ? e.message : e));
-  }
-}
-
-async function bleAuth(){
-  var pw = document.getElementById('blePass').value.trim();
-  if (!pw) return;
-  bleStatus('Проверяем пароль…');
-  try{
-    await bleCmd('AUTH ' + pw, false);
-    document.getElementById('bleAuth').classList.add('hidden');
-    document.getElementById('bleMain').classList.remove('hidden');
-    bleStatus('Загружаем настройки…');
-    await bleLoadAll();
-  } catch(e){
-    bleStatus('Пароль не принят');
-  }
-}
-
-
-/* ---- Опции и формы (как на веб-страницах платы) ---- */
-var ACTS = ['ничего','магнитола','зажигание','автозапуск','всё выкл','выкл только зажигание','багажник','зажигание+стартер'];
-var CONDS = ['любое состояние','всё выкл','только генератор','генератор + зажигание','зажигание','магнитола','зажигание + магнитола'];
-var OPT3 = ['выключено','1 раз','2 раза','3 раза'];
-var OPTC = ['выкл','веб','кнопки','веб+кнопки'];
-var BOOL2 = ['нет','да'];
-
-// формат поля: [GET-ключ, SET-ключ, подпись, тип(n/c/s/t), min, max, step, опции, примечание]
-var F_RUN1 = { title:'Тайминги (секунды)', btn:'Сохранить тайминги', fields:[
-  ['starter','starter','Стартер, макс, с','n',.1,10,.5],
-  ['radioDelay','radioDelay','Магнитола после выкл., с','n',0,120,1],
-  ['alarmWin','alarmWin','Окно сигнализации, с','n',0,60,1],
-  ['longP','longP','Длинное нажатие, с','n',.1,6,.1],
-  ['vLongP','vLongP','Очень длинное нажатие, с','n',.1,10,.1],
-  ['exitPulse','exitPulse','Импульс кнопки выход, с','n',.1,2,.1],
-  ['blinkPulse','blinkPulse','Вспышка мигания, с','n',.05,.5,.05],
-  ['prOn','prOn','Прогрев · аварийка горит, мс','n',100,5000,100],
-  ['prOff','prOff','Прогрев · аварийка пауза, мс','n',100,5000,100],
-  ['autoRun','autoRun','Автозапуск (прогрев), мин','n',1,240,1],
-  ['crank','crank','Пауза зажигание \u2192 стартер, с','n',.5,10,.1],
-  ['attempts','attempts','Попыток запуска (1-5)','n',1,5,1]
-]};
-var F_RUN2 = { title:'Действия кнопок', btn:'Сохранить кнопки', fields:[
-  ['bShort','bShort','Физ. кнопка · короткое','s'],
-  ['bLong','bLong','Физ. кнопка · длинное','s'],
-  ['bVLong','bVLong','Физ. кнопка · очень длинное','s'],
-  ['bOnIgn','bOnIgn','Физ. кнопка · при зажигании','s'],
-  ['brkMode','brkMode','При тормозе · режим','c',null,null,null,['мгновенно','по длительности']],
-  ['brkAct','brkAct','При тормозе · нажатие','s'],
-  ['brkShort','brkShort','При тормозе · короткое','s'],
-  ['brkLong','brkLong','При тормозе · длинное','s'],
-  ['brkHold','brkHold','При тормозе · порог длинного, мс','n',100,3000,50],
-  ['wHoldMs','wHoldMs','Веб-кнопка · удержание, мс','n',300,5000,100],
-  ['wHoldAct','wHoldAct','Веб-кнопка · действие удержания','s']
-]};
-var F_HEAT = { title:'Подогрев сидений и руля', btn:'Сохранить подогревы', fields:[
-  ['seatTime','seatTime','Сиденья · автовыключение, мин','n',1,240,1],
-  ['sLow','sLow','Сиденья · низкий %','n',1,100,1],
-  ['sMid','sMid','Сиденья · средний %','n',1,100,1],
-  ['sHigh','sHigh','Сиденья · высокий %','n',1,100,1],
-  ['stLow','stlow','Руль · низкий %','n',1,100,1],
-  ['stMid','stmid','Руль · средний %','n',1,100,1],
-  ['stHigh','sthigh','Руль · высокий %','n',1,100,1],
-  ['steerTime','steerTime','Руль · автовыключение, мин','n',1,240,1]
-]};
-var F_REL1 = { title:'Поворотники, гудок, омыватель', btn:'Сохранить', fields:[
-  ['blinkMode','blinkMode','Мигание реле','c',null,null,null,['резко','плавно']],
-  ['blOn','blOn','Реле · горит, мс','n',50,2000,10],
-  ['blOff','blOff','Реле · не горит, мс','n',50,2000,10],
-  ['hornT','hornT','Гудок · автосброс, мс','n',100,60000,100],
-  ['flashMs','flashMs','Удлинитель · расширение, мс','n',100,10000,100],
-  ['turnThr','turnThr','Удлинитель · мин. нажатие, мс','n',100,5000,100]
-], note:'Интервалы реле применяются и к аварийке на плате света.'};
-var F_REL2 = { title:'Омыватель', btn:'Сохранить омыватель', fields:[
-  ['wmWhile','wmWhile','Омыватель ручной · «пока сигнал»','c',null,null,null,BOOL2],
-  ['wmBeam','wmBeam','Омыватель ручной · только с ближним','c',null,null,null,BOOL2],
-  ['wmMs','wmMs','Омыватель ручной · длительность, мс','n',100,10000,100],
-  ['waBeam','waBeam','Омыватель авто · только с ближним','c',null,null,null,BOOL2],
-  ['waHold','waHold','Омыватель авто · порог удержания, мс','n',100,10000,100],
-  ['waMs','waMs','Омыватель авто · длительность, мс','n',100,10000,100]
-]};
-var F_SIG1 = { title:'Вспышки аварийки (сигнализация)', btn:'Сохранить вспышки', fields:[
-  ['trunk','alTrunk','При багажнике','c',null,null,null,OPT3],
-  ['open','alOpen','При открытии (веб)','c',null,null,null,OPT3],
-  ['close','alClose','При закрытии (веб)','c',null,null,null,OPT3],
-  ['confOn','confOn','Вспышка · горит, мс','n',50,2000,10],
-  ['confPause','confPause','Вспышка · пауза, мс','n',50,2000,10]
-], note:'Физические кнопки вспышек не дают — только команды с веба. Темп этих вспышек свой, не зависит от реле поворотников.'};
-var F_SIG2 = { title:'Подсветка ближним + габаритами', btn:'Сохранить подсветку', fields:[
-  ['cuMode','cfUMode','При открытии','c',null,null,null,OPTC],
-  ['cuSec','cfUSec','При открытии · сек','n',0,300,1],
-  ['clMode','cfLMode','При закрытии','c',null,null,null,OPTC],
-  ['clSec','cfLSec','При закрытии · сек','n',0,300,1]
-]};
-var F_KEYC = { title:'Общие настройки', btn:'Сохранить общее', fields:[
-  ['kenOn','kenOn','Бесключевой доступ','c',null,null,null,BOOL2],
-  ['kGrace','kGrace','Грейс-задержка закрытия, с','n',5,60,1]
-]};
-function keyUserForm(i){
-  return { title:'Человек ' + i, btn:'Сохранить', fields:[
-    ['ken' + i,'ken' + i,'Включён','c',null,null,null,BOOL2],
-    ['kn' + i,'kn' + i,'Имя (до 16 символов)','t'],
-    ['ku' + i,'ku' + i,'UUID маяка — 32 hex-символа','t'],
-    ['km' + i,'km' + i,'Major (0 — любой)','n',0,65535,1],
-    ['kr' + i,'krIn' + i,'Порог входа, дБм','n',-100,-30,1,null,'\u221240 — машина прямо у человека, \u221290 — граница приёма; типично \u221265\u2026\u221280'],
-    ['kq' + i,'krOut' + i,'Порог выхода, дБм','n',-100,-30,1,null,'Ставь на 5\u201315 слабее входного — защита от «щёлканья» на границе зоны'],
-    ['kt' + i,'ktIn' + i,'Подтверждение входа, с','n',1,15,1,null,'Сколько секунд маяк держится выше порога, прежде чем замки откроются'],
-    ['kto' + i,'ktOut' + i,'Подтверждение выхода, с','n',1,30,1],
-    ['kc' + i,'kcOpen' + i,'Открывать при','c',null,null,null,CONDS],
-    ['kd' + i,'kcClose' + i,'Закрывать при','c',null,null,null,CONDS]
-  ]};
-}
-var PAGES = {
-  run:  { title:'Запуск', forms:[F_RUN1, F_RUN2] },
-  heat: { title:'Подогревы', forms:[F_HEAT] },
-  rel:  { title:'Поворотники, гудок, омыватель', forms:[F_REL1, F_REL2] },
-  sig:  { title:'Сигнализация', forms:[F_SIG1, F_SIG2] },
-  key:  { title:'Бесключевой доступ', forms:[F_KEYC, keyUserForm(1), keyUserForm(2), keyUserForm(3), keyUserForm(4), keyUserForm(5)] }
-};
-
-/* ---- Построение страниц ---- */
-function mkRow(f){
-  var wrap = document.createElement('div'); wrap.className = 'bf-row';
-  wrap.dataset.set = f[1];
-  var sp = document.createElement('span'); sp.textContent = f[2];
-  var inp;
-  if (f[3] === 'c' || f[3] === 's'){
-    inp = document.createElement('select');
-    var list = (f[3] === 's') ? ACTS : (f[7] || []);
-    list.forEach(function(o, idx){
-      var op = document.createElement('option');
-      op.value = idx; op.textContent = o;
-      inp.appendChild(op);
-    });
-  } else {
-    inp = document.createElement('input');
-    inp.type = (f[3] === 't') ? 'text' : 'number';
-    if (f[3] === 'n'){
-      if (f[4] != null) inp.min = f[4];
-      if (f[5] != null) inp.max = f[5];
-      if (f[6] != null) inp.step = f[6];
-      inp.inputMode = 'decimal';
-    }
-    if (f[3] === 't') inp.spellcheck = false;
-  }
-  inp.id = f[0];
-  wrap.appendChild(sp); wrap.appendChild(inp);
-  return wrap;
-}
-
-function buildForm(form){
-  var card = document.createElement('div'); card.className = 'sp-card';
-  var h = document.createElement('h2'); h.textContent = form.title; card.appendChild(h);
-  var fm = document.createElement('div');
-  form.fields.forEach(function(f){
-    fm.appendChild(mkRow(f));
-    if (f[8]){
-      var note = document.createElement('div'); note.className = 'sp-note';
-      note.textContent = f[8]; fm.appendChild(note);
-    }
-  });
-  card.appendChild(fm);
-  if (form.note){
-    var n2 = document.createElement('div'); n2.className = 'sp-note';
-    n2.textContent = form.note; card.appendChild(n2);
-  }
-  var btn = document.createElement('button'); btn.className = 'save-btn';
-  btn.textContent = form.btn;
-  btn.addEventListener('click', function(){ saveFields(card); });
-  card.appendChild(btn);
-  return card;
-}
-
-function buildPages(){
-  var box = document.getElementById('spPages');
-  box.innerHTML = '';
-  for (var p in PAGES){
-    var pg = document.createElement('div');
-    pg.className = 'sp-page hidden'; pg.id = 'sp-' + p;
-    PAGES[p].forms.forEach(function(form){ pg.appendChild(buildForm(form)); });
-    box.appendChild(pg);
-  }
-}
-
-/* ---- Навигация ---- */
-function showPage(p){
-  document.getElementById('spHub').classList.toggle('hidden', !!p);
-  document.querySelectorAll('.sp-page').forEach(function(x){
-    x.classList.toggle('hidden', x.id !== 'sp-' + p);
-  });
-  document.getElementById('spBack').classList.toggle('hidden', !p);
-  window.scrollTo(0, 0);
-}
-
-/* ---- Заполнение значениями с платы ---- */
-function setVal(id, v){
-  var el = document.getElementById(id); if (!el) return;
-  if (el.tagName === 'SELECT'){
-    var n = Number(v); if (isNaN(n)) n = v ? 1 : 0;
-    el.value = String(n);
-  } else if (el.type === 'number'){
-    el.value = v;
-  } else {
-    el.value = (v == null) ? '' : v;
-  }
-}
-
-function fillFields(card, data){
-  card.querySelectorAll('.bf-row').forEach(function(row){
-    var inp = row.querySelector('input,select');
-    var v = data[inp.id];
-    if (v === undefined) return;
-    setVal(inp.id, v);
-  });
-}
-
-function fillPage(t, data){
-  if (!data) return;
-  document.getElementById('sp-' + t).querySelectorAll('.sp-card').forEach(function(c){
-    fillFields(c, data);
-  });
-}
-
-function fillKey(d){
-  if (!d) return;
-  setVal('kenOn', d.kenOn); setVal('kGrace', d.kGrace);
-  (d.users || []).forEach(function(u, idx){
-    var i = idx + 1;
-    setVal('ken' + i, u.on);
-    setVal('kn' + i, u.name || '');
-    setVal('ku' + i, u.uuid || '');
-    setVal('km' + i, u.major);
-    setVal('kr' + i, u.rin);
-    setVal('kq' + i, u.rout);
-    setVal('kt' + i, u.tin);
-    setVal('kto' + i, u.tout);
-    setVal('kc' + i, u.copen);
-    setVal('kd' + i, u.cclose);
-  });
-}
-
-/* ---- Сохранение: каждая карточка шлёт только свои поля ---- */
-async function saveFields(card){
-  try{
-    var obj = {};
-    card.querySelectorAll('.bf-row').forEach(function(row){
-      var inp = row.querySelector('input,select');
-      if (inp.tagName === 'SELECT' || inp.type === 'number') obj[row.dataset.set] = Number(inp.value);
-      else obj[row.dataset.set] = (inp.value || '').trim();
-    });
-    var u = card.querySelector('input[id^=ku]');
-    if (u){
-      var uu = (u.value || '').trim().toLowerCase();
-      if (uu && !/^[0-9a-f]{32}$/.test(uu)) throw new Error('UUID — нужно ровно 32 hex-символа');
-      obj[u.id] = uu;
-    }
-    var q = Object.keys(obj).map(function(k){ return k + '=' + encodeURIComponent(obj[k]); }).join('&');
-    bleStatus('Сохраняем…');
-    await bleCmd('SET ' + q, false);
-    bleStatus('Сохранено');
-  } catch(e){
-    bleStatus(e && e.message ? e.message : 'Ошибка сохранения');
-  }
-}
-
-async function bleLoadAll(){
-  try{
-    var run  = await bleCmd('GET runcfg', true);
-    var rel  = await bleCmd('GET newcfg', true);
-    var sig  = await bleCmd('GET sigcfg', true);
-    var heat = await bleCmd('GET heatcfg', true);
-    var key = null;
-    try { key = await bleCmd('GET keycfg', true); } catch(e) {}
-    fillPage('run', run); fillPage('rel', rel);
-    fillPage('sig', sig); fillPage('heat', heat);
-    fillKey(key);
-    bleStatus(key ? 'Загружено' : 'Загружено (страница «Ключ» появится после обновления прошивки)');
-  } catch(e){
-    bleStatus('Ошибка загрузки: ' + (e && e.message ? e.message : e));
-  }
-}
-
-document.getElementById('bleClose').addEventListener('click', bleClose);
-document.getElementById('bleScan').addEventListener('click', bleConnect);
-document.getElementById('bleAuthBtn').addEventListener('click', bleAuth);
-document.getElementById('blePass').addEventListener('keydown', function(e){ if (e.key === 'Enter') bleAuth(); });
-document.getElementById('spBack').addEventListener('click', function(){ showPage(null); });
-document.getElementById('spReload').addEventListener('click', bleLoadAll);
-document.querySelectorAll('#spHub .sp-link').forEach(function(a){
-  a.addEventListener('click', function(){ showPage(a.dataset.page); });
-});
-
-buildPages();
-showPage(null);
 </script>
 </body>
 
