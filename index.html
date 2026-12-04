@@ -101,6 +101,25 @@ a.btn{text-decoration:none}
 #appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
 #heatOverlay{touch-action:none}
 
+
+/* --- BLE-настройки --- */
+.bleCard{ text-align:left; min-width:280px; max-width:420px; width:92vw; max-height:86vh;
+  overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain }
+.ble-x{ float:right; cursor:pointer; font-size:1.3em; color:#808098; margin-top:-4px }
+.ble-hint{ color:#808098; font-size:.85em; margin:8px 0 12px }
+.ble-btn{ width:100%; margin-top:6px }
+.ble-tabs{ display:flex; gap:6px; margin:8px 0 10px; flex-wrap:wrap }
+.ble-tabs button{ border:1px solid var(--border); background:#20203a; color:#a0a0c0;
+  border-radius:8px; padding:7px 10px; font-size:.85em; cursor:pointer; font-weight:600 }
+.ble-tabs button.on{ background:var(--teal); color:#04222a; border-color:var(--teal) }
+.ble-pane label{ display:block; margin:9px 0 3px; font-size:.88em; color:#a0a0c0 }
+.ble-pane input,.ble-pane select{ width:100%; background:#2a2a3e; border:1px solid var(--border);
+  color:#fff; border-radius:6px; padding:8px; font-size:1em; outline:none;
+  user-select:text; -webkit-user-select:text; box-sizing:border-box }
+.ble-pane input:focus,.ble-pane select:focus{ border-color:var(--blue) }
+.bk-card{ border:1px solid var(--border); border-radius:10px; padding:4px 12px 10px;
+  margin-top:12px; background:#16162a }
+.bk-head{ font-weight:600; color:var(--teal); margin:8px 0 2px; font-size:.95em }
 </style>
 </head>
 <body>
@@ -447,6 +466,14 @@ setInterval(refresh, 1000);
 </script>
 <script>
 
+var heatEnd = 0, s1End = 0, s2End = 0, stEnd = 0, appliedRef = null;
+function heatLabel(p, end){
+  if (!(p > 0)) return '';
+  var now = Date.now();
+  if (end > now) return p + '% · ' + fmt(Math.max(0, Math.ceil((end - now) / 1000)));
+  return p + '%';
+}
+
 function applyState(d){
       ign = !!d.ign;
       radio = !!d.radio;
@@ -457,6 +484,13 @@ function applyState(d){
       seatPct[1] = d.seat2;
       steerPct = d.steer;
       holdMs = d.holdMs || 1000;
+      if (d !== appliedRef){
+        appliedRef = d;
+        heatEnd = (d.auto && d.autoSec > 0) ? Date.now() + d.autoSec * 1000 : 0;
+        s1End   = d.seat1 > 0 ? Date.now() + d.s1sec * 1000 : 0;
+        s2End   = d.seat2 > 0 ? Date.now() + d.s2sec * 1000 : 0;
+        stEnd   = d.steer > 0 ? Date.now() + d.stsec * 1000 : 0;
+      }
 
       var cls = 'bigbtn';
       if (d.gen && d.ign) cls += ' run';
@@ -467,9 +501,9 @@ function applyState(d){
 
       var w = document.getElementById('warm');
       if (d.auto && d.autoSec > 0) {
-        document.getElementById('warmLeft').textContent = fmt(d.autoSec);
+        document.getElementById('warmLeft').textContent = fmt(Math.max(0, Math.ceil((heatEnd - Date.now()) / 1000)));
         w.classList.remove('hidden');
-      } else w.classList.add('hidden');
+      } else { w.classList.add('hidden'); heatEnd = 0; }
 
       var rs = document.getElementById('runst');
       if (d.autoSt == 1) {
@@ -495,15 +529,15 @@ function applyState(d){
 
       var b1 = document.getElementById('seat1'), p1 = seatPct[0];
       b1.classList.toggle('on', p1 > 0);
-      document.getElementById('seat1t').textContent = p1 > 0 ? (p1 + '% · ' + fmt(d.s1sec)) : '';
+      document.getElementById('seat1t').textContent = heatLabel(p1, s1End);
 
       var b2 = document.getElementById('seat2'), p2 = seatPct[1];
       b2.classList.toggle('on', p2 > 0);
-      document.getElementById('seat2t').textContent = p2 > 0 ? (p2 + '% · ' + fmt(d.s2sec)) : '';
+      document.getElementById('seat2t').textContent = heatLabel(p2, s2End);
 
       var b3 = document.getElementById('steer'), p3 = steerPct;
       b3.classList.toggle('on', p3 > 0);
-      document.getElementById('steert').textContent = p3 > 0 ? (p3 + '% · ' + fmt(d.stsec)) : '';
+      document.getElementById('steert').textContent = heatLabel(p3, stEnd);
       document.getElementById('btnHorn').classList.toggle('on', !!(d.steerStat & 1));
       document.getElementById('btnWash').classList.toggle('on', !!(d.steerStat & 2));
       document.getElementById('turnL').classList.toggle('on', !!(d.steerStat & 4));
@@ -646,12 +680,12 @@ function saveAppCfg(){
 }
 document.getElementById('connPill').addEventListener('click', openAppCfg);
 
-/* --- настройки платы — только рядом с машиной --- */
+/* --- настройки платы: рядом с машиной — веб-страницы платы, иначе — Bluetooth --- */
 var navLink = document.querySelector('a[href="/settings"]');
 if (navLink) navLink.addEventListener('click', function(e){
   if (!direct){
     e.preventDefault();
-    alert('Настройки доступны только рядом с машиной. Подключитесь к точке доступа платы (' + BASE + ').');
+    bleOpen();
   }
 });
 
@@ -663,6 +697,397 @@ document.getElementById('heatOverlay').addEventListener('touchmove', function(e)
 updatePill();
 refresh();
 
+</script>
+
+<div class="overlay hidden" id="bleOverlay">
+  <div class="modal bleCard">
+    <div class="m-title">Настройки платы · Bluetooth<span class="ble-x" id="bleClose">×</span></div>
+    <div class="topics" id="bleStatus"></div>
+    <div id="bleGate">
+      <div class="ble-hint">Подключение по Bluetooth к плате (имя вида RCAR-…). Нужен Chrome/Edge на Android и включённый Bluetooth.</div>
+      <button class="m-ok ble-btn" id="bleScan">Подключиться к плате</button>
+    </div>
+    <div id="bleAuth" class="hidden">
+      <label>Пароль настроек</label>
+      <input id="blePass" type="password" autocomplete="off">
+      <div class="m-btns" style="margin-top:12px"><button class="m-ok" id="bleAuthBtn">Войти</button></div>
+    </div>
+    <div id="bleMain" class="hidden">
+      <div class="ble-tabs">
+        <button data-tab="run" class="on">Запуск</button>
+        <button data-tab="rel">Реле</button>
+        <button data-tab="sig">Сигнал</button>
+        <button data-tab="heat">Подогревы</button>
+        <button data-tab="key">Ключ</button>
+      </div>
+      <div class="ble-pane" id="pane-run"></div>
+      <div class="ble-pane hidden" id="pane-rel"></div>
+      <div class="ble-pane hidden" id="pane-sig"></div>
+      <div class="ble-pane hidden" id="pane-heat"></div>
+      <div class="ble-pane hidden" id="pane-key"></div>
+      <div class="m-btns" style="margin-top:14px">
+        <button class="m-ok" id="bleSaveBtn">Сохранить</button>
+        <button class="m-off" id="bleReload">Перечитать</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Настройки платы · Bluetooth (Web Bluetooth) ============ */
+var BLE_SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+var BLE_WR='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+var BLE_NOT='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+var BLE_DEV=null, BLE_W=null, BLE_N=null, BLE_BUF='', BLE_PEND=null, BLE_TAB='run';
+
+var ACTS = ['ничего', 'магнитола', 'зажигание', 'автозапуск', 'всё выкл', 'выкл только зажигание', 'багажник', 'зажигание+стартер'];
+var CONDS = ['любое состояние','всё выкл','только генератор','генератор + зажигание','зажигание','магнитола','зажигание + магнитола'];
+var OPT3 = ['выключено','1 раз','2 раза','3 раза'];
+var OPTC = ['выкл','веб','кнопки','веб+кнопки'];
+var BOOL2 = ['нет','да'];
+
+// формат: [GET-ключ|SET-ключ, подпись, тип n/s/c/t, min, max, step, опции]
+var RUN_F = [
+  ['starter','Стартер, с','n',1,10,.5],
+  ['crank','Пауза перед стартером, с','n',.5,10,.5],
+  ['attempts','Попытки запуска','n',1,5,1],
+  ['autoRun','Автозапуск, мин','n',1,240,1],
+  ['radioDelay','Магнитола после пуска, с','n',0,120,1],
+  ['alarmWin','Окно сигнализации, с','n',1,60,1],
+  ['longP','Длинное нажатие, с','n',1,6,.5],
+  ['vLongP','Очень длинное нажатие, с','n',3,10,.5],
+  ['exitPulse','Импульс кнопки выхода, с','n',.1,2,.1],
+  ['blinkPulse','Импульс поворотников, с','n',.05,.5,.05],
+  ['prOn','Аварийка при прогреве · вкл, мс','n',50,2000,50],
+  ['prOff','Аварийка при прогреве · выкл, мс','n',50,2000,50],
+  ['wHoldMs','Большая кнопка · удержание, мс','n',300,5000,100],
+  ['brkHold','При тормозе · длительность, мс','n',100,3000,50],
+  ['wHoldAct','Большая кнопка · удержание','s'],
+  ['bShort','Физ. кнопка · короткое','s'],
+  ['bLong','Физ. кнопка · длинное','s'],
+  ['bVLong','Физ. кнопка · очень длинное','s'],
+  ['bOnIgn','Физ. кнопка · при зажигании','s'],
+  ['brkMode','При тормозе · режим','c',['мгновенно','по длительности']],
+  ['brkAct','При тормозе · нажатие','s'],
+  ['brkShort','При тормозе · короткое','s'],
+  ['brkLong','При тормозе · длинное','s']
+];
+var REL_F = [
+  ['blOn','Поворотники · вкл, мс','n',50,2000,50],
+  ['blOff','Поворотники · выкл, мс','n',50,2000,50],
+  ['blinkMode','Мигание поворотников','c',['резко','плавно']],
+  ['hornT','Гудок, мс','n',100,60000,100],
+  ['flashMs','Вспышка дальним, мс','n',100,10000,100],
+  ['turnThr','Порог поворотника, мс','n',100,5000,50],
+  ['wmWhile','Омыватель вручную · пока нажата кнопка','c',null,null,null,BOOL2],
+  ['wmBeam','Омыватель вручную · вместе с ближним','c',null,null,null,BOOL2],
+  ['wmMs','Омыватель вручную · время, мс','n',100,10000,100],
+  ['waBeam','Омыватель авто · вместе с ближним','c',null,null,null,BOOL2],
+  ['waHold','Омыватель авто · удержание, мс','n',100,10000,100],
+  ['waMs','Омыватель авто · время, мс','n',100,10000,100]
+];
+var SIG_F = [
+  ['trunk|alTrunk','При багажнике','c',null,null,null,OPT3],
+  ['open|alOpen','При открытии (веб)','c',null,null,null,OPT3],
+  ['close|alClose','При закрытии (веб)','c',null,null,null,OPT3],
+  ['confOn','Подтверждение · вкл, мс','n',50,2000,50],
+  ['confPause','Подтверждение · пауза, мс','n',50,2000,50],
+  ['cuMode|cfUMode','Комфорт при открытии','c',null,null,null,OPTC],
+  ['cuSec|cfUSec','Комфорт при открытии, с','n',0,300,1],
+  ['clMode|cfLMode','Комфорт при закрытии','c',null,null,null,OPTC],
+  ['clSec|cfLSec','Комфорт при закрытии, с','n',0,300,1]
+];
+var HEAT_F = [
+  ['seatTime','Сиденья · макс. время, мин','n',1,240,1],
+  ['steerTime','Руль · макс. время, мин','n',1,240,1],
+  ['sLow','Сиденья · низкая, %','n',0,100,5],
+  ['sMid','Сиденья · средняя, %','n',0,100,5],
+  ['sHigh','Сиденья · высокая, %','n',0,100,5],
+  ['stLow|stlow','Руль · низкая, %','n',0,100,5],
+  ['stMid|stmid','Руль · средняя, %','n',0,100,5],
+  ['stHigh|sthigh','Руль · высокая, %','n',0,100,5]
+];
+
+function mkRow(id,label,type,min,max,step,opts){
+  var wrap = document.createElement('label'); wrap.className = 'bf-row';
+  var sp = document.createElement('span'); sp.textContent = label;
+  var inp;
+  if (type === 'c' || type === 's'){
+    inp = document.createElement('select');
+    var list = (type === 's') ? ACTS : (opts || []);
+    list.forEach(function(o, idx){
+      var op = document.createElement('option');
+      op.value = idx; op.textContent = o;
+      inp.appendChild(op);
+    });
+  } else {
+    inp = document.createElement('input');
+    inp.type = (type === 't') ? 'text' : 'number';
+    if (type === 'n'){
+      if (min != null) inp.min = min;
+      if (max != null) inp.max = max;
+      if (step != null) inp.step = step;
+      inp.inputMode = 'decimal';
+    }
+    if (type === 't') inp.spellcheck = false;
+  }
+  inp.id = id;
+  wrap.appendChild(sp); wrap.appendChild(inp);
+  return wrap;
+}
+
+function buildTabs(){
+  var defs = { run: RUN_F, rel: REL_F, sig: SIG_F, heat: HEAT_F };
+  for (var t in defs){
+    var pane = document.getElementById('pane-' + t);
+    pane.innerHTML = '';
+    defs[t].forEach(function(f){
+      var parts = f[0].split('|');
+      var row = mkRow(parts[0], f[1], f[2], f[3], f[4], f[5], f[6]);
+      row.dataset.set = parts[1] || parts[0];
+      pane.appendChild(row);
+    });
+  }
+  buildKeyTab();
+}
+
+function buildKeyTab(){
+  var pane = document.getElementById('pane-key');
+  pane.innerHTML = '';
+  pane.appendChild(mkRow('kenOn','Бесключевой доступ включён','c',null,null,null,BOOL2));
+  pane.appendChild(mkRow('kGrace','Грейс-задержка закрытия, с (5–60)','n',5,60,1));
+  for (var i = 1; i <= 5; i++){
+    var card = document.createElement('div'); card.className = 'bk-card';
+    var head = document.createElement('div'); head.className = 'bk-head';
+    head.textContent = 'Человек ' + i; card.appendChild(head);
+    card.appendChild(mkRow('ken' + i,'Включён','c',null,null,null,BOOL2));
+    card.appendChild(mkRow('kn' + i,'Имя (до 16 символов)','t'));
+    card.appendChild(mkRow('ku' + i,'UUID маяка — 32 hex-символа','t'));
+    card.appendChild(mkRow('km' + i,'Major (0 — любой)','n',0,65535,1));
+    card.appendChild(mkRow('kr' + i,'Порог входа, дБм. От −40 (машина прямо у человека) до −90 (граница приёма); типично −65…−80','n',-100,-30,1));
+    card.appendChild(mkRow('kq' + i,'Порог выхода, дБм. Ставь на 5–15 слабее входного — защита от «щёлканья» на границе зоны','n',-100,-30,1));
+    card.appendChild(mkRow('kt' + i,'Подтверждение входа, с (сколько маяк выше порога, прежде чем замки откроются)','n',1,15,1));
+    card.appendChild(mkRow('kto' + i,'Подтверждение выхода, с','n',1,30,1));
+    card.appendChild(mkRow('kc' + i,'Открывать при','c',null,null,null,CONDS));
+    card.appendChild(mkRow('kd' + i,'Закрывать при','c',null,null,null,CONDS));
+    pane.appendChild(card);
+  }
+}
+
+function setVal(id, v){
+  var el = document.getElementById(id); if (!el) return;
+  if (el.tagName === 'SELECT'){
+    var n = Number(v); if (isNaN(n)) n = v ? 1 : 0;
+    el.value = String(n);
+  } else if (el.type === 'number'){
+    el.value = v;
+  } else {
+    el.value = (v == null) ? '' : v;
+  }
+}
+
+function fillPane(t, data){
+  if (!data) return;
+  var pane = document.getElementById('pane-' + t);
+  pane.querySelectorAll('.bf-row').forEach(function(row){
+    var inp = row.querySelector('input,select');
+    var v = data[inp.id];
+    if (v === undefined) return;
+    setVal(inp.id, v);
+  });
+}
+
+function fillKey(d){
+  if (!d) return;
+  setVal('kenOn', d.kenOn); setVal('kGrace', d.kGrace);
+  (d.users || []).forEach(function(u, idx){
+    var i = idx + 1;
+    setVal('ken' + i, u.on);
+    setVal('kn' + i, u.name || '');
+    setVal('ku' + i, u.uuid || '');
+    setVal('km' + i, u.major);
+    setVal('kr' + i, u.rin);
+    setVal('kq' + i, u.rout);
+    setVal('kt' + i, u.tin);
+    setVal('kto' + i, u.tout);
+    setVal('kc' + i, u.copen);
+    setVal('kd' + i, u.cclose);
+  });
+}
+
+function collectKey(){
+  var o = {};
+  o.kenOn  = Number(document.getElementById('kenOn').value);
+  o.kGrace = Number(document.getElementById('kGrace').value);
+  for (var i = 1; i <= 5; i++){
+    var uuid = (document.getElementById('ku' + i).value || '').trim().toLowerCase();
+    if (uuid && !/^[0-9a-f]{32}$/.test(uuid)) throw new Error('UUID человека ' + i + ' — нужно ровно 32 hex-символа');
+    o['ken' + i]    = Number(document.getElementById('ken' + i).value);
+    o['kn' + i]     = document.getElementById('kn' + i).value.trim().substring(0, 16);
+    o['ku' + i]     = uuid;
+    o['km' + i]     = Number(document.getElementById('km' + i).value);
+    o['krIn' + i]   = Number(document.getElementById('kr' + i).value);
+    o['krOut' + i]  = Number(document.getElementById('kq' + i).value);
+    o['ktIn' + i]   = Number(document.getElementById('kt' + i).value);
+    o['ktOut' + i]  = Number(document.getElementById('kto' + i).value);
+    o['kcOpen' + i] = Number(document.getElementById('kc' + i).value);
+    o['kcClose' + i] = Number(document.getElementById('kd' + i).value);
+  }
+  return o;
+}
+
+function bleStatus(t){ document.getElementById('bleStatus').textContent = t; }
+function bleOpen(){ document.getElementById('bleOverlay').classList.remove('hidden'); }
+function bleClose(){ document.getElementById('bleOverlay').classList.add('hidden'); }
+
+async function bleWrite(str){
+  var enc = new TextEncoder().encode(str);
+  for (var i = 0; i < enc.length; i += 20){
+    var part = enc.subarray(i, Math.min(i + 20, enc.length));
+    if (BLE_W.writeValueWithoutResponse) await BLE_W.writeValueWithoutResponse(part);
+    else await BLE_W.writeValue(part);
+  }
+}
+
+function bleNotify(text){
+  BLE_BUF += text;
+  if (BLE_BUF.length > 8192) BLE_BUF = BLE_BUF.slice(-4096);
+  if (!BLE_PEND) return;
+  var t = BLE_BUF.trim();
+  if (BLE_PEND.json){
+    try {
+      var o = JSON.parse(t);
+      var p = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
+      p.res(o);
+    } catch(e) {}
+  } else {
+    if (t.indexOf('ERR') >= 0){
+      var p2 = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
+      p2.rej(new Error('плата отказала (проверь пароль)'));
+    } else if (t.indexOf('OK') >= 0 || t.indexOf('PONG') >= 0){
+      var p3 = BLE_PEND; BLE_PEND = null; BLE_BUF = '';
+      p3.res(true);
+    }
+  }
+}
+
+function bleCmd(line, wantJson){
+  return new Promise(function(res, rej){
+    if (!BLE_W) return rej(new Error('нет подключения'));
+    BLE_BUF = '';
+    BLE_PEND = { res: res, rej: rej, json: !!wantJson };
+    bleWrite(line + '\n');
+    setTimeout(function(){
+      if (BLE_PEND){ var p = BLE_PEND; BLE_PEND = null; p.rej(new Error('плата не ответила')); }
+    }, 4000);
+  });
+}
+
+async function bleConnect(){
+  if (!navigator.bluetooth){
+    bleStatus('Web Bluetooth недоступен: нужен Chrome или Edge на Android');
+    return;
+  }
+  try{
+    bleStatus('Ищем плату…');
+    BLE_DEV = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'RCAR-' }],
+      optionalServices: [BLE_SVC]
+    });
+    BLE_DEV.addEventListener('gattserverdisconnected', function(){
+      BLE_W = null; BLE_N = null;
+      document.getElementById('bleGate').classList.remove('hidden');
+      document.getElementById('bleAuth').classList.add('hidden');
+      document.getElementById('bleMain').classList.add('hidden');
+      bleStatus('Отключено от платы');
+    });
+    var srv = await BLE_DEV.gatt.connect();
+    var svc = await srv.getPrimaryService(BLE_SVC);
+    BLE_W = await svc.getCharacteristic(BLE_WR);
+    BLE_N = await svc.getCharacteristic(BLE_NOT);
+    await BLE_N.startNotifications();
+    BLE_N.addEventListener('characteristicvaluechanged', function(e){
+      bleNotify(new TextDecoder().decode(e.target.value));
+    });
+    bleStatus('Подключено. Введите пароль настроек');
+    document.getElementById('bleGate').classList.add('hidden');
+    document.getElementById('bleAuth').classList.remove('hidden');
+  } catch(e){
+    bleStatus('Не удалось: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function bleAuth(){
+  var pw = document.getElementById('blePass').value.trim();
+  if (!pw) return;
+  bleStatus('Проверяем пароль…');
+  try{
+    await bleCmd('AUTH ' + pw, false);
+    document.getElementById('bleAuth').classList.add('hidden');
+    document.getElementById('bleMain').classList.remove('hidden');
+    bleStatus('Загружаем настройки…');
+    await bleLoadAll();
+  } catch(e){
+    bleStatus('Пароль не принят');
+  }
+}
+
+async function bleLoadAll(){
+  try{
+    var run  = await bleCmd('GET runcfg', true);
+    var rel  = await bleCmd('GET newcfg', true);
+    var sig  = await bleCmd('GET sigcfg', true);
+    var heat = await bleCmd('GET heatcfg', true);
+    var key = null;
+    try { key = await bleCmd('GET keycfg', true); } catch(e) {}
+    fillPane('run', run); fillPane('rel', rel);
+    fillPane('sig', sig); fillPane('heat', heat);
+    fillKey(key);
+    bleStatus(key ? 'Загружено' : 'Загружено (вкладка «Ключ» появится после обновления прошивки)');
+  } catch(e){
+    bleStatus('Ошибка загрузки: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function bleSave(){
+  try{
+    var obj;
+    if (BLE_TAB === 'key') obj = collectKey();
+    else {
+      obj = {};
+      document.getElementById('pane-' + BLE_TAB).querySelectorAll('.bf-row').forEach(function(row){
+        var inp = row.querySelector('input,select');
+        obj[row.dataset.set] = Number(inp.value);
+      });
+    }
+    var q = Object.keys(obj).map(function(k){ return k + '=' + encodeURIComponent(obj[k]); }).join('&');
+    bleStatus('Сохраняем…');
+    await bleCmd('SET ' + q, false);
+    bleStatus('Сохранено');
+  } catch(e){
+    bleStatus(e && e.message ? e.message : 'Ошибка сохранения');
+  }
+}
+
+document.getElementById('bleClose').addEventListener('click', bleClose);
+document.getElementById('bleScan').addEventListener('click', bleConnect);
+document.getElementById('bleAuthBtn').addEventListener('click', bleAuth);
+document.getElementById('blePass').addEventListener('keydown', function(e){ if (e.key === 'Enter') bleAuth(); });
+document.getElementById('bleSaveBtn').addEventListener('click', bleSave);
+document.getElementById('bleReload').addEventListener('click', bleLoadAll);
+
+var tabsEls = document.querySelectorAll('.ble-tabs button');
+tabsEls.forEach(function(b){
+  b.addEventListener('click', function(){
+    BLE_TAB = b.dataset.tab;
+    tabsEls.forEach(function(x){ x.classList.toggle('on', x === b); });
+    document.querySelectorAll('.ble-pane').forEach(function(p){
+      p.classList.toggle('hidden', p.id !== 'pane-' + BLE_TAB);
+    });
+  });
+});
+
+buildTabs();
 </script>
 </body>
 
