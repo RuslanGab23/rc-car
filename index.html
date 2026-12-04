@@ -87,7 +87,7 @@ a.btn{text-decoration:none}
   width:190px;margin:0;cursor:pointer}
 input[type=range].heat{
   -webkit-appearance:none;appearance:none;height:8px;border-radius:4px;
-  background:#2a2a3e;outline:none;
+  background:#2a2a3e;outline:none;touch-action:none;
 }
 input[type=range].heat::-webkit-slider-thumb{
   -webkit-appearance:none;width:24px;height:24px;border-radius:50%;
@@ -314,12 +314,27 @@ function cmd(u){
 
 function holdBtn(id, url){
   var el = document.getElementById(id);
+  var active = false, sx = 0, sy = 0;
   el.addEventListener('pointerdown', function(e){
     e.preventDefault();
+    active = true; sx = e.clientX; sy = e.clientY;
     rawSend(url + '1', function(t){ if (t === '1') el.classList.add('on'); });
   });
+  el.addEventListener('pointermove', function(e){
+    // палец уехал — это был скролл, а не нажатие: отмена
+    if (active && Math.hypot(e.clientX - sx, e.clientY - sy) > 12){
+      active = false;
+      rawSend(url + '0');
+      el.classList.remove('on');
+    }
+  });
   ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
-    el.addEventListener(ev, function(){ rawSend(url + '0'); });
+    el.addEventListener(ev, function(){
+      if (!active) return;
+      active = false;
+      rawSend(url + '0');
+      el.classList.remove('on');
+    });
   });
 }
 holdBtn('btnHorn', '/horn?v=');
@@ -340,17 +355,26 @@ function setLight(ch){
 
 var bigbtn = document.getElementById('bigbtn');
 var pressTimer = null, longFired = false;
+var downX = 0, downY = 0, scrolled = false;
 bigbtn.addEventListener('pointerdown', function(e){
   e.preventDefault();
-  longFired = false;
+  longFired = false; scrolled = false;
+  downX = e.clientX; downY = e.clientY;
   pressTimer = setTimeout(function(){
     longFired = true;
     if (ign) cmd('/ignonly');
   }, holdMs);
 });
+bigbtn.addEventListener('pointermove', function(e){
+  // палец уехал — это скролл: таймер сбрасываем, команду не шлём
+  if (!scrolled && Math.hypot(e.clientX - downX, e.clientY - downY) > 12){
+    scrolled = true;
+    clearTimeout(pressTimer);
+  }
+});
 bigbtn.addEventListener('pointerup', function(){
   clearTimeout(pressTimer);
-  if (!longFired) cmd(ign ? '/stop' : '/start');
+  if (!longFired && !scrolled) cmd(ign ? '/stop' : '/start');
 });
 bigbtn.addEventListener('pointercancel', function(){ clearTimeout(pressTimer); });
 bigbtn.addEventListener('pointerleave', function(){ clearTimeout(pressTimer); });
@@ -387,9 +411,36 @@ function heatOff(){
 slider.addEventListener('input', function(){
   document.getElementById('heatVal').textContent = slider.value;
 });
-slider.addEventListener('change', function(){
-  heatCmd(curHeat, parseInt(slider.value));
-  if (curHeat === 3) steerPct = parseInt(slider.value); else seatPct[curHeat-1] = parseInt(slider.value);
+// перетаскивание слайдера: pointer-события с захватом указателя.
+// Палец ведёт ползунок от точки нажатия (и после тыка по дорожке),
+// значение применяется при отпускании — жест не уходит в скролл страницы.
+var dragHeat = false;
+function sliderSetFromEvent(e){
+  var r = slider.getBoundingClientRect();
+  var x = Math.min(Math.max(e.clientX - r.left, 0), r.width);
+  var v = Math.round(x / (r.width || 1) * 100);
+  slider.value = v;
+  document.getElementById('heatVal').textContent = v;
+}
+slider.addEventListener('pointerdown', function(e){
+  dragHeat = true;
+  try { slider.setPointerCapture(e.pointerId); } catch(_) {}
+  sliderSetFromEvent(e);
+  e.preventDefault();
+});
+slider.addEventListener('pointermove', function(e){
+  if (!dragHeat) return;
+  sliderSetFromEvent(e);
+  e.preventDefault();
+});
+['pointerup','pointercancel'].forEach(function(ev){
+  slider.addEventListener(ev, function(){
+    if (!dragHeat) return;
+    dragHeat = false;
+    var v = parseInt(slider.value);
+    heatCmd(curHeat, v);
+    if (curHeat === 3) steerPct = v; else seatPct[curHeat-1] = v;
+  });
 });
 
 function refreshOld(){
