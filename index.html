@@ -253,7 +253,7 @@ input[type=range].heat::-moz-range-thumb{
 <div class="overlay hidden" id="heatOverlay">
   <div class="modal">
     <div class="m-title" id="heatTitle">Сиденье 1</div>
-    <div class="vwrap"><input type="range" class="heat" id="heatSlider" min="0" max="100" value="0"></div>
+    <div class="vwrap" id="heatWrap"><input type="range" class="heat" id="heatSlider" min="0" max="100" value="0"></div>
     <div class="m-val"><span id="heatVal">0</span>%</div>
     <div class="m-btns">
       <button class="m-off" onclick="heatOff()">Выкл</button>
@@ -411,30 +411,36 @@ function heatOff(){
 slider.addEventListener('input', function(){
   document.getElementById('heatVal').textContent = slider.value;
 });
-// перетаскивание слайдера: pointer-события с захватом указателя.
-// Палец ведёт ползунок от точки нажатия (и после тыка по дорожке),
-// значение применяется при отпускании — жест не уходит в скролл страницы.
+// перетаскивание слайдера: полоса повёрнута на 90° (rotate(-90deg)),
+// поэтому значение считаем по вертикали относительно реального следа
+// дорожки (границы bounding-бокса повёрнутого элемента):
+// низ следа = 0%, верх = 100%. Обработчики висят на контейнере .vwrap,
+// так что тапать и тянуть можно по всей полосе шириной 60px, а не только
+// по 8-пиксельной дорожке. Захват указателя: палец может уходить за
+// пределы полосы — ползунок доезжает по краю. Команда уходит один раз
+// при отпускании пальца; во время движения обновляется только цифра.
 var dragHeat = false;
+var heatWrap = document.getElementById('heatWrap');
 function sliderSetFromEvent(e){
   var r = slider.getBoundingClientRect();
-  var x = Math.min(Math.max(e.clientX - r.left, 0), r.width);
-  var v = Math.round(x / (r.width || 1) * 100);
+  var v = Math.round((r.bottom - e.clientY) / (r.height || 1) * 100);
+  v = Math.min(100, Math.max(0, v));
   slider.value = v;
   document.getElementById('heatVal').textContent = v;
 }
-slider.addEventListener('pointerdown', function(e){
+heatWrap.addEventListener('pointerdown', function(e){
   dragHeat = true;
-  try { slider.setPointerCapture(e.pointerId); } catch(_) {}
+  try { heatWrap.setPointerCapture(e.pointerId); } catch(_) {}
   sliderSetFromEvent(e);
   e.preventDefault();
 });
-slider.addEventListener('pointermove', function(e){
+heatWrap.addEventListener('pointermove', function(e){
   if (!dragHeat) return;
   sliderSetFromEvent(e);
   e.preventDefault();
 });
 ['pointerup','pointercancel'].forEach(function(ev){
-  slider.addEventListener(ev, function(){
+  heatWrap.addEventListener(ev, function(){
     if (!dragHeat) return;
     dragHeat = false;
     var v = parseInt(slider.value);
