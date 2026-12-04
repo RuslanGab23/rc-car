@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Настройки</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+.top-nav a:hover{border-color:var(--blue);background:#20203a}
+h2{font-size:1.1em;margin-bottom:6px;font-weight:600;color:#a0a0c0}
+.net-link{display:block;text-align:center;margin-top:6px;color:var(--blue);text-decoration:none;font-weight:500}
+.net-link:hover{color:#42a5f5}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/">&#8592; Назад</a></div>
+
+<div class="card"><h2>Запуск двигателя</h2>
+  <a class="net-link" href="/settings/start">&#8594; Тайминги и действия кнопок</a></div>
+
+<div class="card"><h2>Подогрев сидений</h2>
+  <a class="net-link" href="/settings/heat">&#8594; Сиденья и руль</a></div>
+
+<div class="card"><h2>Поворотники, гудок, омыватель</h2>
+  <a class="net-link" href="/settings/net">&#8594; Реле, гудок, омыватель фар</a></div>
+
+<div class="card"><h2>Сигнализация</h2>
+  <a class="net-link" href="/settings/alarm">&#8594; Вспышки и подсветка</a></div>
+
+<div class="card"><h2>Настройки пульта</h2>
+  <a class="net-link" href="/settings/remote">&#8594; Кнопки радиопульта</a></div>
+
+<div class="card"><h2>Wi-Fi и сеть</h2>
+  <a class="net-link" href="/wifi">&#8594; Роутеры, мощность, точка доступа</a></div>
+
+<div class="card"><h2>Облако MQTT</h2>
+  <a class="net-link" href="/mqtt">&#8594; Облачный брокер</a></div>
+
+<div class="card"><h2>OTA плат</h2>
+  <a class="net-link" href="/ota">&#8594; Точки доступа для прошивки плат</a></div>
+
+</div>
+</body>
+</html>

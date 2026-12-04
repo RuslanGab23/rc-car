@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Поворотники, гудок, омыватель</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+.top-nav a:hover{border-color:var(--blue);background:#20203a}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.95em}
+input[type=number]{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:110px;font-size:1em;outline:none}
+input[type=number]:focus{border-color:var(--blue)}
+select{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:110px;font-size:1em;outline:none}
+select:focus{border-color:var(--blue)}
+.save-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:1em;font-weight:600;cursor:pointer;margin-top:8px;width:100%}
+.save-btn:hover{background:#1976D2}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+.note{color:#808098;font-size:.85em;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+
+<div class="card">
+  <h2>Поворотники, гудок, омыватель</h2>
+  <form action="/set">
+    <label>Мигание реле:
+      <select name="blinkMode">
+        <option value="0" id="bm0">резко</option>
+        <option value="1" id="bm1">плавно</option>
+      </select></label>
+    <label>Реле · горит, мс: <input name="blOn" type="number" step="10" min="50" max="2000" value="500"></label>
+    <label>Реле · не горит, мс: <input name="blOff" type="number" step="10" min="50" max="2000" value="500"></label>
+    <label>Гудок · автосброс, мс: <input name="hornT" type="number" step="100" min="100" max="60000" value="10000"></label>
+    <label>Удлинитель · расширение, мс: <input name="flashMs" type="number" step="100" min="100" max="10000" value="3000"></label>
+    <label>Удлинитель · мин. нажатие, мс: <input name="turnThr" type="number" step="100" min="100" max="5000" value="1000"></label>
+    <button type="submit" class="save-btn">Сохранить</button>
+  </form>
+  <div class="note">Интервалы реле применяются и к аварийке на плате света.</div>
+  <form action="/set" style="margin-top:8px">
+    <label>Омыватель ручной · «пока сигнал»:
+      <select name="wmWhile"><option value="0" id="wmw0">нет</option><option value="1" id="wmw1">да</option></select></label>
+    <label>Омыватель ручной · только с ближним:
+      <select name="wmBeam"><option value="0" id="wmb0">нет</option><option value="1" id="wmb1">да</option></select></label>
+    <label>Омыватель ручной · длительность, мс: <input name="wmMs" type="number" step="100" min="100" max="10000" value="2000"></label>
+    <label>Омыватель авто · только с ближним:
+      <select name="waBeam"><option value="0" id="wab0">нет</option><option value="1" id="wab1">да</option></select></label>
+    <label>Омыватель авто · порог удержания, мс: <input name="waHold" type="number" step="100" min="100" max="10000" value="3000"></label>
+    <label>Омыватель авто · длительность, мс: <input name="waMs" type="number" step="100" min="100" max="10000" value="3000"></label>
+    <button type="submit" class="save-btn">Сохранить омыватель</button>
+  </form>
+  <script>
+  fetch('/newcfg').then(function(r){return r.json();}).then(function(d){
+    document.querySelector('[name=blOn]').value = d.blOn;
+    document.querySelector('[name=blOff]').value = d.blOff;
+    document.querySelector('[name=hornT]').value = d.hornT;
+    document.querySelector('[name=flashMs]').value = d.flashMs;
+    document.querySelector('[name=turnThr]').value = d.turnThr;
+    document.getElementById('wmw' + (d.wmWhile ? 1 : 0)).selected = true;
+    document.getElementById('wmb' + (d.wmBeam ? 1 : 0)).selected = true;
+    document.querySelector('[name=wmMs]').value = d.wmMs;
+    document.getElementById('wab' + (d.waBeam ? 1 : 0)).selected = true;
+    document.querySelector('[name=waHold]').value = d.waHold;
+    document.querySelector('[name=waMs]').value = d.waMs;
+    document.getElementById('bm' + (d.blMode ? 1 : 0)).selected = true;
+  }).catch(function(){});
+  </script>
+</div>
+</div>
+</body>
+</html>

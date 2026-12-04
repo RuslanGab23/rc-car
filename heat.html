@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Подогревы</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+.top-nav a:hover{border-color:var(--blue);background:#20203a}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.95em}
+input[type=number]{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:110px;font-size:1em;outline:none}
+input[type=number]:focus{border-color:var(--blue)}
+.save-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:1em;font-weight:600;cursor:pointer;margin-top:8px;width:100%}
+.save-btn:hover{background:#1976D2}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+
+<div class="card">
+  <h2>Подогрев сидений и руля</h2>
+  <form action="/set">
+    <label>Сиденья · автовыключение, мин: <input name="seatTime" type="number" step="1" min="1" max="240" value="20"></label>
+    <label>Сиденья · низкий %: <input name="sLow" type="number" step="1" min="1" max="100" value="25"></label>
+    <label>Сиденья · средний %: <input name="sMid" type="number" step="1" min="1" max="100" value="55"></label>
+    <label>Сиденья · высокий %: <input name="sHigh" type="number" step="1" min="1" max="100" value="100"></label>
+    <label>Руль · низкий %: <input name="stlow" type="number" step="1" min="1" max="100" value="25"></label>
+    <label>Руль · средний %: <input name="stmid" type="number" step="1" min="1" max="100" value="55"></label>
+    <label>Руль · высокий %: <input name="sthigh" type="number" step="1" min="1" max="100" value="100"></label>
+    <label>Руль · автовыключение, мин: <input name="steerTime" type="number" step="1" min="1" max="240" value="20"></label>
+    <button type="submit" class="save-btn">Сохранить подогревы</button>
+  </form>
+  <script>
+  fetch('/heatcfg').then(function(r){return r.json();}).then(function(d){
+    document.querySelector('[name=seatTime]').value = d.seatTime;
+    document.querySelector('[name=steerTime]').value = d.steerTime;
+    document.querySelector('[name=sLow]').value = d.sLow;
+    document.querySelector('[name=sMid]').value = d.sMid;
+    document.querySelector('[name=sHigh]').value = d.sHigh;
+    document.querySelector('[name=stlow]').value = d.stLow;
+    document.querySelector('[name=stmid]').value = d.stMid;
+    document.querySelector('[name=sthigh]').value = d.stHigh;
+  }).catch(function(){});
+  </script>
+</div>
+</div>
+</body>
+</html>

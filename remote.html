@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Настройки пульта</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 12px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+.save-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:1em;font-weight:600;cursor:pointer;margin-top:8px;width:100%}
+.save-btn:hover{background:#1976D2}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+table{width:100%;border-collapse:collapse;font-size:.88em}
+th{color:#a0a0c0;font-weight:600;padding:6px 4px;text-align:left}
+td{padding:4px 2px;border-top:1px solid var(--border)}
+td.rn{white-space:nowrap;padding-right:8px}
+select{width:100%;max-width:150px;background:var(--track);border:1px solid var(--border);
+color:#fff;border-radius:6px;padding:6px 4px;font-size:.95em;outline:none}
+.note{color:#808098;font-size:.85em;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+
+<div class="card">
+  <h2>Кнопки пульта</h2>
+  <form action="/setremote">
+    <table id="tbl">
+      <tr><th>Кнопка</th><th>Одиночное</th><th>Двойное</th><th>Удержание</th></tr>
+    </table>
+    <button type="submit" class="save-btn">Сохранить пульт</button>
+  </form>
+  <div class="note">Подогревы: нажатие включает выбранный уровень, повторное такое же — выключает.
+  Гудок: одиночное/двойное — короткий сигнал, удержание — гудит пока держишь (макс 30 с).</div>
+</div>
+
+<script>
+var acts = ['ничего','автозапуск','всё выкл','магнитола','зажигание',
+  'выкл только зажигание','открыть замки','закрыть замки','багажник',
+  'ближний','габариты','аварийка','гудок','поворотники лево','поворотники право',
+  'сиденье 1 · низкий','сиденье 1 · средний','сиденье 1 · высокий',
+  'сиденье 2 · низкий','сиденье 2 · средний','сиденье 2 · высокий',
+  'руль · низкий','руль · средний','руль · высокий'];
+var btnNames = ['1 ','2 ','3 ','4 ','5 ','6 ','7 ','8 ','9 ','10 '];
+var modes = ['s','d','h'];
+
+fetch('/remotecfg').then(function(r){return r.json();}).then(function(d){
+  var tbl = document.getElementById('tbl');
+  for (var i = 0; i < 10; i++) {
+    var tr = document.createElement('tr');
+    var h = '<td class="rn">Кнопка ' + btnNames[i] + '</td>';
+    for (var j = 0; j < 3; j++) {
+      h += '<td><select name="r' + i + modes[j] + '">';
+      for (var k = 0; k < acts.length; k++)
+        h += '<option value="' + k + '">' + acts[k] + '</option>';
+      h += '</select></td>';
+    }
+    tr.innerHTML = h;
+    tbl.appendChild(tr);
+    for (var j2 = 0; j2 < 3; j2++)
+      tbl.rows[i+1].cells[j2+1].firstChild.value = d.btns[i][j2];
+  }
+}).catch(function(){});
+</script>
+</body>
+</html>

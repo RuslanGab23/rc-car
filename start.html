@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Запуск</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+.top-nav a:hover{border-color:var(--blue);background:#20203a}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.95em}
+input[type=number]{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:110px;font-size:1em;outline:none}
+input[type=number]:focus{border-color:var(--blue)}
+select{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:170px;font-size:1em;outline:none}
+select:focus{border-color:var(--blue)}
+.save-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:1em;font-weight:600;cursor:pointer;margin-top:8px;width:100%}
+.save-btn:hover{background:#1976D2}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+
+<div class="card">
+  <h2>Тайминги (секунды)</h2>
+  <form action="/set">
+    <label>Стартер, макс: <input name="starter" type="number" step="0.1" min="0.1" value="5.0"></label>
+    <label>Магнитола после выкл.: <input name="radioDelay" type="number" step="0.1" min="0" value="5.0"></label>
+    <label>Окно сигнализации: <input name="alarmWin" type="number" step="0.5" min="0" value="20"></label>
+    <label>Длинное нажатие: <input name="longP" type="number" step="0.1" min="0.1" value="3.0"></label>
+    <label>Очень длинное нажатие: <input name="vLongP" type="number" step="0.1" min="0.1" value="5.0"></label>
+    <label>Импульс кнопки выход: <input name="exitPulse" type="number" step="0.1" min="0.1" value="0.5"></label>
+    <label>Вспышка мигания: <input name="blinkPulse" type="number" step="0.1" min="0.1" max="3.0" value="0.2"></label>
+    <label>Прогрев · аварийка горит, мс: <input name="prOn" type="number" step="100" min="100" max="5000" value="500"></label>
+    <label>Прогрев · аварийка пауза, мс: <input name="prOff" type="number" step="100" min="100" max="5000" value="500"></label>
+    <label>Автозапуск (прогрев), мин: <input name="autoRun" type="number" step="1" min="1" max="240" value="20"></label>
+    <label>Пауза зажигание&#8594;стартер, с: <input name="crank" type="number" step="0.1" min="0.5" value="3.0"></label>
+    <label>Попыток запуска (1-5): <input name="attempts" type="number" step="1" min="1" max="5" value="3"></label>
+    <button type="submit" class="save-btn">Сохранить тайминги</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Действия кнопок</h2>
+  <form action="/set">
+    <label>Физ. кнопка · короткое: <select name="bShort" id="bShort"></select></label>
+    <label>Физ. кнопка · длинное: <select name="bLong" id="bLong"></select></label>
+    <label>Физ. кнопка · очень длинное: <select name="bVLong" id="bVLong"></select></label>
+    <label>Физ. кнопка · при зажигании: <select name="bOnIgn" id="bOnIgn"></select></label>
+    <label>При тормозе · режим: <select name="brkMode" id="brkMode">
+      <option value="0">мгновенно</option><option value="1">по длительности</option></select></label>
+    <label>При тормозе · нажатие (мгновенно): <select name="brkAct" id="brkAct"></select></label>
+    <label>При тормозе · короткое: <select name="brkShort" id="brkShort"></select></label>
+    <label>При тормозе · длинное: <select name="brkLong" id="brkLong"></select></label>
+    <label>При тормозе · порог длинного, мс: <input name="brkHold" type="number" step="50" min="100" max="3000" value="500"></label>
+    <label>Веб-кнопка · удержание, мс: <input name="wHoldMs" type="number" step="100" min="300" max="5000" value="1000"></label>
+    <label>Веб-кнопка · действие удержания: <select name="wHoldAct" id="wHoldAct"></select></label>
+    <button type="submit" class="save-btn">Сохранить кнопки</button>
+  </form>
+</div>
+
+<script>
+var acts = ['ничего','магнитола','зажигание','автозапуск','всё выкл',
+            'выкл только зажигание','багажник','зажигание+стартер'];
+var ids = ['bShort','bLong','bVLong','bOnIgn','brkAct','brkShort','brkLong','wHoldAct'];
+for (var i = 0; i < ids.length; i++) {
+  var el = document.getElementById(ids[i]), h = '';
+  for (var j = 0; j < acts.length; j++) {
+    if (j === 6) continue;   // багажник недоступен с кнопок — только с главной и с пульта
+    h += '<option value="' + j + '">' + acts[j] + '</option>';
+  }
+  el.innerHTML = h;
+}
+fetch('/runcfg').then(function(r){return r.json();}).then(function(d){
+  document.querySelector('[name=starter]').value = d.starter;
+  document.querySelector('[name=radioDelay]').value = d.radioDelay;
+  document.querySelector('[name=alarmWin]').value = d.alarmWin;
+  document.querySelector('[name=longP]').value = d.longP;
+  document.querySelector('[name=vLongP]').value = d.vLongP;
+  document.querySelector('[name=exitPulse]').value = d.exitPulse;
+  document.querySelector('[name=blinkPulse]').value = d.blinkPulse;
+  document.querySelector('[name=autoRun]').value = d.autoRun;
+  document.querySelector('[name=crank]').value = d.crank;
+  document.querySelector('[name=attempts]').value = d.attempts;
+  document.querySelector('[name=prOn]').value = d.prOn;
+  document.querySelector('[name=prOff]').value = d.prOff;
+  document.getElementById('bShort').value = d.bShort;
+  document.getElementById('bLong').value = d.bLong;
+  document.getElementById('bVLong').value = d.bVLong;
+  document.getElementById('bOnIgn').value = d.bOnIgn;
+  document.getElementById('brkMode').value = d.brkMode;
+  document.getElementById('brkAct').value = d.brkAct;
+  document.getElementById('brkShort').value = d.brkShort;
+  document.getElementById('brkLong').value = d.brkLong;
+  document.querySelector('[name=wHoldMs]').value = d.wHoldMs;
+  document.getElementById('wHoldAct').value = d.wHoldAct;
+  document.querySelector('[name=brkHold]').value = d.brkHold;
+}).catch(function(){});
+</script>
+</body>
+</html>

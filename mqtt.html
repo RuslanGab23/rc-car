@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Облако MQTT</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--teal:#26c6da;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.95em}
+input[type=text],input[type=password]{width:55%;background:var(--track);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 10px;font-size:.95em;-webkit-user-select:auto;user-select:auto}
+select{background:var(--track);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px}
+.save-btn{width:100%;margin-top:12px;padding:12px;background:var(--blue);color:#fff;border:none;border-radius:10px;font-size:1em;cursor:pointer}
+.note{color:#9a9ab0;font-size:.85em;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+<div class="card">
+  <h2>Облако MQTT (облачный брокер)</h2>
+  <form action="/mqttset">
+    <label>Включить: <select name="en"><option value="1">да</option><option value="0">нет</option></select></label>
+    <label>Сервер: <input name="srv" type="text" maxlength="64"></label>
+    <label>Порт: <input name="port" type="number" min="1" max="65535"></label>
+    <label>Логин: <input name="user" type="text" maxlength="32"></label>
+    <label>Пароль: <input name="pass" type="password" maxlength="64" placeholder="пусто = не менять"></label>
+    <label>Код машины: <input name="code" type="text" maxlength="16"></label>
+    <button type="submit" class="save-btn">Сохранить и подключить</button>
+  </form>
+  <div class="note">Облако работает только при подключении платы к роутеру (через точку доступа платы интернета нет).<br>
+  Топики: логин/код/cmd — команды (текст в сообщении), логин/код/a/имя — команды Алисы (число),<br>
+  логин/код/s/имя — состояния для Алисы, логин/код/state/… — полный JSON-статус.<br>
+  Порт нужен обычный TCP MQTT без шифрования: у WQTT берётся TCP-порт из личного кабинета.</div>
+</div>
+</div>
+<script>
+fetch('/mqttcfg').then(function(r){return r.json();}).then(function(d){
+  document.querySelector('[name=en]').value = d.en ? '1' : '0';
+  document.querySelector('[name=srv]').value = d.srv;
+  document.querySelector('[name=port]').value = d.port;
+  document.querySelector('[name=user]').value = d.user;
+  document.querySelector('[name=code]').value = d.code;
+}).catch(function(){});
+</script>
+</body>
+</html>

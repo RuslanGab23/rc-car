@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Сигнализация</title>
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--text:#e0e0e0;--blue:#2196F3;--border:#30304a;--track:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:700px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 20px;margin-bottom:10px}
+.top-nav{display:flex;justify-content:center;margin-bottom:20px}
+.top-nav a{color:var(--blue);text-decoration:none;font-size:1.05em;font-weight:500;padding:8px 16px;border:1px solid var(--border);border-radius:8px}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:.95em}
+input[type=number]{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:110px;font-size:1em;outline:none}
+input[type=number]:focus{border-color:var(--blue)}
+select{background:var(--track);border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:170px;font-size:1em;outline:none}
+select:focus{border-color:var(--blue)}
+.save-btn{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:1em;font-weight:600;cursor:pointer;margin-top:8px;width:100%}
+.save-btn:hover{background:#1976D2}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+.note{color:#808098;font-size:.85em;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top-nav"><a href="/settings">&#8592; Настройки</a></div>
+
+<div class="card">
+  <h2>Вспышки аварийки (сигнализация)</h2>
+  <form action="/set">
+    <label>При багажнике: <select name="alTrunk" id="alTrunk">
+      <option value="0">выключено</option><option value="1">1 раз</option>
+      <option value="2">2 раза</option><option value="3">3 раза</option></select></label>
+    <label>При открытии (веб): <select name="alOpen" id="alOpen">
+      <option value="0">выключено</option><option value="1">1 раз</option>
+      <option value="2">2 раза</option><option value="3">3 раза</option></select></label>
+    <label>При закрытии (веб): <select name="alClose" id="alClose">
+      <option value="0">выключено</option><option value="1">1 раз</option>
+      <option value="2">2 раза</option><option value="3">3 раза</option></select></label>
+    <label>Вспышка · горит, мс: <input name="confOn" type="number" step="10" min="50" max="2000" value="300"></label>
+    <label>Вспышка · пауза, мс: <input name="confPause" type="number" step="10" min="50" max="2000" value="300"></label>
+    <button type="submit" class="save-btn">Сохранить вспышки</button>
+  </form>
+  <div class="note">Физические кнопки вспышек не дают — только команды с веба.
+  Темп этих вспышек свой, не зависит от реле поворотников.</div>
+</div>
+
+<div class="card">
+  <h2>Подсветка ближним + габаритами</h2>
+  <form action="/set">
+    <label>При открытии: <select name="cfUMode" id="cfUMode">
+      <option value="0">выкл</option><option value="1">веб</option>
+      <option value="2">кнопки</option><option value="3">веб+кнопки</option></select></label>
+    <label>При открытии · сек: <input name="cfUSec" type="number" step="1" min="0" max="300" value="30"></label>
+    <label>При закрытии: <select name="cfLMode" id="cfLMode">
+      <option value="0">выкл</option><option value="1">веб</option>
+      <option value="2">кнопки</option><option value="3">веб+кнопки</option></select></label>
+    <label>При закрытии · сек: <input name="cfLSec" type="number" step="1" min="0" max="300" value="0"></label>
+    <button type="submit" class="save-btn">Сохранить подсветку</button>
+  </form>
+</div>
+
+<script>
+fetch('/sigcfg').then(function(r){return r.json();}).then(function(d){
+  document.getElementById('alTrunk').value = d.trunk;
+  document.getElementById('alOpen').value = d.open;
+  document.getElementById('alClose').value = d.close;
+  document.querySelector('[name=confOn]').value = d.confOn;
+  document.querySelector('[name=confPause]').value = d.confPause;
+  document.getElementById('cfUMode').value = d.cuMode;
+  document.querySelector('[name=cfUSec]').value = d.cuSec;
+  document.getElementById('cfLMode').value = d.clMode;
+  document.querySelector('[name=cfLSec]').value = d.clSec;
+}).catch(function(){});
+</script>
+</body>
+</html>
