@@ -1,5 +1,5 @@
 // RC Car service worker: интерфейс живёт офлайн на телефоне
-const CACHE = 'rc-car-v15';
+const CACHE = 'rc-car-v16';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -98,10 +98,26 @@ input[type=range].heat::-moz-range-thumb{
   width:24px;height:24px;border:none;border-radius:50%;
   background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
 }
+
+/* --- пилюля связи и окно брокера --- */
+#connPill{position:fixed;top:10px;right:10px;z-index:30;background:#232340;
+  border:1px solid var(--border);color:#a0a0c0;border-radius:20px;
+  padding:5px 14px;font-size:.8em;font-weight:600;cursor:pointer}
+#connPill.direct{border-color:var(--green);color:var(--green)}
+#connPill.cloud{border-color:var(--teal);color:var(--teal)}
+#appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
+#appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
+#appOverlay input{background:#2a2a3e;border:1px solid var(--border);
+  color:#fff;border-radius:6px;padding:8px;width:100%;font-size:1em;outline:none;
+  user-select:text;-webkit-user-select:text}
+#appOverlay input:focus{border-color:var(--blue)}
+#appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
 </style>
 </head>
 <body>
 <div class="wrap">
+
+<div id="connPill">офлайн</div>
 
 <button id="bigbtn" class="bigbtn" title="Короткое нажатие: прогрев/всё выкл. Удержание: выкл. только зажигание">
   <svg viewBox="0 0 24 24" width="58" height="58" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -237,6 +253,27 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<div class="overlay hidden" id="appOverlay">
+  <div class="modal">
+    <div class="m-title">Приложение · Брокер</div>
+    <label>Сервер (wss)</label>
+    <input id="apServer" placeholder="wss://srv2.clusterfly.ru:9994/mqtt">
+    <label>Логин (user_xxxxxxx)</label>
+    <input id="apUser">
+    <label>Пароль</label>
+    <input id="apPass" type="password">
+    <label>Код машины</label>
+    <input id="apCar" placeholder="rio">
+    <div class="topics" id="bstatus"></div>
+    <div class="m-btns" style="margin-top:14px">
+      <button class="m-ok" onclick="saveAppCfg()">Подключить</button>
+      <button class="m-off" onclick="document.getElementById('appOverlay').classList.add('hidden')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <script>
 var lightMask = 0;
 var ign = false;
@@ -249,6 +286,38 @@ var curHeat = 1;
 var dfrF = false, dfrR = false;
 var holdMs = 1000;
 var steerStat = 0;
+
+/* ============ транспорт приложения (напрямую / облако) ============ */
+var BASE = (location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? 'http://192.168.4.1' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1');
+var direct = false;
+var cloudUp = false;
+var mqttC = null;
+var lastState = null;
+var cfg = {};
+try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
+if (!cfg.server) cfg.server = 'wss://srv2.clusterfly.ru:9994/mqtt';
+if (!cfg.car) cfg.car = 'rio';
+
+function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
+
+function mqttSend(u){
+  if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1));
+}
+
+function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
+
+function rawSend(u){
+  if (direct) fetch(BASE + u);
+  else if (cloudUp) mqttSend(u);
+}
+
+function updatePill(){
+  var p = document.getElementById('connPill');
+  p.className = '';
+  if (direct){ p.textContent = 'напрямую'; p.classList.add('direct'); }
+  else if (cloudUp){ p.textContent = 'облако'; p.classList.add('cloud'); }
+  else p.textContent = 'офлайн';
+}
 
 var TAP_MS = 1000, TAP_MOVE = 14;   // тап короче 1 с; движение > 14 px = скролл
 var pdT = 0, pdX = 0, pdY = 0, tapBad = false;
@@ -269,26 +338,32 @@ function fmt(sec){
 }
 
 function cmd(u){
-  fetch(u).then(function(r){return r.text()})
-    .then(function(t){
-      var err = (t.indexOf('не ответила') >= 0 || t.indexOf('не пришёл') >= 0 ||
-                 t.indexOf('ERR') >= 0 || t.indexOf('Плохой') >= 0);
-      document.getElementById('ack').textContent = err ? t : '';
-      refresh();
-    })
-    .catch(function(){ document.getElementById('ack').textContent = 'Ошибка сети'; });
+  if (direct){
+    fetch(BASE + u).then(function(r){return r.text()})
+      .then(function(t){
+        var err = (t.indexOf('не ответила') >= 0 || t.indexOf('не пришёл') >= 0 ||
+                   t.indexOf('ERR') >= 0 || t.indexOf('Плохой') >= 0);
+        document.getElementById('ack').textContent = err ? t : '';
+        refresh();
+      })
+      .catch(function(){ document.getElementById('ack').textContent = 'Ошибка сети'; });
+  } else if (cloudUp){
+    mqttSend(u);
+  } else {
+    document.getElementById('ack').textContent = 'Нет связи';
+  }
 }
 
 function holdBtn(id, url){
   var el = document.getElementById(id);
   var active = false, guard = null, hx = 0, hy = 0;
-  function stop(){ if (active) { active = false; fetch(url + '0'); } }
+  function stop(){ if (active) { active = false; rawSend(url + '0'); } }
   el.addEventListener('pointerdown', function(e){
     e.preventDefault();
     active = false; hx = e.clientX; hy = e.clientY;
     // включаем не мгновенно, а через 120 мс — если палец уже поехал, это скролл
     guard = setTimeout(function(){
-      if (!tapBad) { active = true; fetch(url + '1'); }
+      if (!tapBad) { active = true; rawSend(url + '1'); }
     }, 120);
   });
   el.addEventListener('pointermove', function(e){
@@ -385,10 +460,7 @@ slider.addEventListener('change', function(){
   if (curHeat === 3) steerPct = parseInt(slider.value); else seatPct[curHeat-1] = parseInt(slider.value);
 });
 
-function refresh(){
-  fetch('/status')
-    .then(function(r){ return r.json(); })
-    .then(function(d){
+function applyState(d){
       ign = !!d.ign;
       radio = !!d.radio;
       gen = !!d.gen;
@@ -460,11 +532,105 @@ function refresh(){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
-})
-    .catch(function(){});
+}
+
+function refresh(){
+  if (direct){
+    fetch(BASE + '/status', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ applyState(d); })
+      .catch(function(){});
+  } else if (lastState){
+    applyState(lastState);
+  }
 }
 setInterval(refresh, 1000);
 refresh();
+
+/* --- обнаружение прямой связи --- */
+function probeDirect(){
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var opts = {cache:'no-store'};
+  if (ctrl){
+    opts.signal = ctrl.signal;
+    setTimeout(function(){ ctrl.abort(); }, 1500);
+  }
+  fetch(BASE + '/status', opts)
+    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
+    .catch(function(){ setDirect(false); });
+}
+function setDirect(v){
+  if (v === direct) return;
+  direct = v;
+  updatePill();
+  if (v) refresh();
+}
+setInterval(probeDirect, 7000);
+probeDirect();
+
+/* --- MQTT --- */
+function connectMqtt(){
+  if (typeof mqtt === 'undefined'){
+    document.getElementById('bstatus').textContent = 'mqtt.js не загрузился (нужен интернет)';
+    return;
+  }
+  if (!cfg.user || !cfg.server){
+    document.getElementById('bstatus').textContent = 'Заполните сервер и логин';
+    return;
+  }
+  try{
+    if (mqttC) mqttC.end(true);
+    mqttC = mqtt.connect(cfg.server, {
+      username: cfg.user,
+      password: cfg.pass || '',
+      clientId: 'rcar_' + Math.random().toString(16).slice(2),
+      reconnectPeriod: 5000,
+      connectTimeout: 8000
+    });
+    mqttC.on('connect', function(){
+      cloudUp = true; updatePill();
+      mqttC.subscribe(topicBase() + '/state/#');
+      document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
+    });
+    mqttC.on('close', function(){ cloudUp = false; updatePill(); });
+    mqttC.on('offline', function(){ cloudUp = false; updatePill(); });
+    mqttC.on('error', function(e){
+      cloudUp = false; updatePill();
+      document.getElementById('bstatus').textContent = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
+    });
+    mqttC.on('message', function(t, m){
+      if (t === topicBase() + '/state/all'){
+        try{
+          lastState = JSON.parse(m.toString());
+          if (!direct) applyState(lastState);
+        }catch(e){}
+      }
+    });
+  }catch(e){
+    document.getElementById('bstatus').textContent = 'Ошибка: ' + e.message;
+  }
+}
+
+/* --- окно настроек приложения --- */
+function openAppCfg(){
+  document.getElementById('apServer').value = cfg.server || '';
+  document.getElementById('apUser').value = cfg.user || '';
+  document.getElementById('apPass').value = cfg.pass || '';
+  document.getElementById('apCar').value = cfg.car || 'rio';
+  document.getElementById('bstatus').textContent = cloudUp ? 'Подключено: ' + topicBase() : '';
+  document.getElementById('appOverlay').classList.remove('hidden');
+}
+function saveAppCfg(){
+  cfg.server = document.getElementById('apServer').value.trim();
+  cfg.user   = document.getElementById('apUser').value.trim();
+  cfg.pass   = document.getElementById('apPass').value;
+  cfg.car    = document.getElementById('apCar').value.trim() || 'rio';
+  saveCfg();
+  document.getElementById('appOverlay').classList.add('hidden');
+  connectMqtt();
+}
+document.getElementById('connPill').addEventListener('click', openAppCfg);
+if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
 <script>
 if ('serviceWorker' in navigator) {
