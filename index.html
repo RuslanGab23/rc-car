@@ -1,17 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0f0f1a">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Машина">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
 <title>Управление машиной</title>
 <style>
 :root{
@@ -34,12 +25,13 @@ body{
   transition:border-color .2s;
 }
 .card:hover{border-color:#404060}
-h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
+h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#38bdf8;text-align:center}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .btn{background:var(--card);border:1px solid var(--border);border-radius:10px;
-  padding:7px 12px;text-align:center;cursor:pointer;font-size:.95em;font-weight:500;
+  padding:4px 12px;text-align:center;cursor:pointer;font-size:.85em;font-weight:500;
   color:var(--text);transition:.15s;user-select:none;display:flex;align-items:center;
-  justify-content:center;gap:8px;flex-direction:column}
+  justify-content:center;gap:6px;flex-direction:column}
+.btn svg{width:17px;height:17px;flex:none}
 .btn .sub{font-size:.8em;font-weight:600;color:inherit;opacity:.85;min-height:1em}
 .btn:hover{border-color:var(--blue);background:#20203a}
 .btn:active{transform:scale(.96)}
@@ -64,14 +56,17 @@ h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#a0a0c0}
 .bigbtn.run{background:#e53935;border-color:#ef5350;box-shadow:0 0 20px rgba(229,57,53,.6)}
 .warm{color:var(--teal);text-align:center;font-weight:600;min-height:1.3em;font-size:.95em}
 .warm.hidden{display:none}
-.runst{color:#ffb74d;text-align:center;font-weight:600;min-height:1.3em;font-size:.9em;margin-bottom:12px}
+#warm{cursor:pointer;font-size:1.3em;font-weight:700}
+.ext-grid{display:flex;flex-direction:column;gap:10px;margin-top:2px}
+.ext-grid button{width:100%;border:none;border-radius:8px;padding:12px 20px;font-size:1em;font-weight:600;cursor:pointer}
+.runst{color:var(--teal);text-align:center;font-weight:600;min-height:1.3em;font-size:.9em;margin-bottom:12px}
 .runst.hidden{display:none}
 .btn svg,.bigbtn svg{flex-shrink:0}
 a.btn{text-decoration:none}
 .ack{color:#9fa8da;min-height:1.2em;font-size:.9em;text-align:center;margin-top:10px}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10;
   display:flex;align-items:center;justify-content:center;
-  overscroll-behavior:contain}
+  overscroll-behavior:contain;overflow:auto}
 .overlay.hidden{display:none}
 .modal{background:var(--card);border:1px solid var(--border);border-radius:16px;
   padding:24px 20px;min-width:240px;text-align:center}
@@ -98,7 +93,6 @@ input[type=range].heat::-moz-range-thumb{
   width:24px;height:24px;border:none;border-radius:50%;
   background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
 }
-
 /* --- пилюля связи и окно брокера --- */
 #connPill{position:fixed;top:10px;right:10px;z-index:30;background:#232340;
   border:1px solid var(--border);color:#a0a0c0;border-radius:20px;
@@ -126,7 +120,7 @@ input[type=range].heat::-moz-range-thumb{
   </svg>
 </button>
 
-<div id="warm" class="warm hidden">Прогрев: ещё <span id="warmLeft">20:00</span></div>
+<div id="warm" class="warm hidden" onclick="openExtend()">Прогрев: <span id="warmLeft">20:00</span></div>
 <div id="runst" class="runst hidden"></div>
 <div id="roff" class="warm hidden">Магнитола выключается: <span id="roffLeft">0:05</span></div>
 
@@ -194,11 +188,11 @@ input[type=range].heat::-moz-range-thumb{
   <h2>Подогрев</h2>
   <div class="cols">
     <div class="btn teal" id="seat1" onclick="openHeat(1)">
-      <div>🪑 Сиденье 1</div>
+      <div>Сиденье водителя</div>
       <div class="sub" id="seat1t"></div>
     </div>
     <div class="btn teal" id="seat2" onclick="openHeat(2)">
-      <div>🪑 Сиденье 2</div>
+      <div>Сиденье пассажира</div>
       <div class="sub" id="seat2t"></div>
     </div>
   </div>
@@ -237,18 +231,35 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
+<div class="cols" style="margin-top:16px">
+  </div>
+
 <div class="ack" id="ack"></div>
 
 </div>
 
 <div class="overlay hidden" id="heatOverlay">
   <div class="modal">
-    <div class="m-title" id="heatTitle">Сиденье 1</div>
+    <div class="m-title" id="heatTitle">Сиденье водителя</div>
     <div class="vwrap"><input type="range" class="heat" id="heatSlider" min="0" max="100" value="0"></div>
     <div class="m-val"><span id="heatVal">0</span>%</div>
     <div class="m-btns">
       <button class="m-off" onclick="heatOff()">Выкл</button>
       <button class="m-ok" onclick="closeHeat()">Готово</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="extOverlay">
+  <div class="modal">
+    <div class="m-title">Добавить время прогрева</div>
+    <div class="ext-grid">
+      <button class="m-ok" onclick="doExtend(5)">+5 мин</button>
+      <button class="m-ok" onclick="doExtend(10)">+10 мин</button>
+      <button class="m-ok" onclick="doExtend(15)">+15 мин</button>
+      <button class="m-ok" onclick="doExtend(20)">+20 мин</button>
+      <button class="m-ok" onclick="doExtend(25)">+25 мин</button>
+      <button class="m-off" onclick="closeExtend()">Отмена</button>
     </div>
   </div>
 </div>
@@ -286,31 +297,19 @@ var curHeat = 1;
 var dfrF = false, dfrR = false;
 var holdMs = 1000;
 var steerStat = 0;
-
 /* ============ транспорт приложения (напрямую / облако) ============ */
-var BASE = (location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? 'http://192.168.4.1' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1');
-var direct = false;
-var cloudUp = false;
-var mqttC = null;
-var lastState = null;
+var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если файл открыт не с платы
+var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
+var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
 if (!cfg.server) cfg.server = 'wss://srv2.clusterfly.ru:9994/mqtt';
 if (!cfg.car) cfg.car = 'rio';
 
 function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
-
-function mqttSend(u){
-  if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1));
-}
-
 function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
-
-function rawSend(u){
-  if (direct) fetch(BASE + u);
-  else if (cloudUp) mqttSend(u);
-}
-
+function mqttSend(u){ if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1)); }
+function rawSend(u){ if (direct) fetch(BASE + u); else if (cloudUp) mqttSend(u); }
 function updatePill(){
   var p = document.getElementById('connPill');
   p.className = '';
@@ -318,6 +317,13 @@ function updatePill(){
   else if (cloudUp){ p.textContent = 'облако'; p.classList.add('cloud'); }
   else p.textContent = 'офлайн';
 }
+// все относительные запросы автоматически идут на плату (BASE)
+var _wf = window.fetch.bind(window);
+window.fetch = function(u, o){
+  if (typeof u === 'string' && BASE && u.charAt(0) === '/') return _wf(BASE + u, o);
+  return _wf(u, o);
+};
+
 
 var TAP_MS = 1000, TAP_MOVE = 14;   // тап короче 1 с; движение > 14 px = скролл
 var pdT = 0, pdX = 0, pdY = 0, tapBad = false;
@@ -437,7 +443,7 @@ function heatCmd(n, v){
 function openHeat(n){
   lockBody();
   curHeat = n;
-  document.getElementById('heatTitle').textContent = (n === 3) ? 'Руль' : 'Сиденье ' + n;
+  document.getElementById('heatTitle').textContent = (n === 3) ? 'Руль' : (n === 1 ? 'Сиденье водителя' : 'Сиденье пассажира');
   var p = (n === 3) ? steerPct : seatPct[n-1];
   slider.value = p;
   document.getElementById('heatVal').textContent = p;
@@ -446,6 +452,37 @@ function openHeat(n){
 function closeHeat(){
   unlockBody();
   overlay.classList.add('hidden');
+}
+function openExtend(){
+  if (document.getElementById('warm').classList.contains('hidden')) return;
+  lockBody();
+  document.getElementById('extOverlay').classList.remove('hidden');
+}
+function closeExtend(){
+  unlockBody();
+  document.getElementById('extOverlay').classList.add('hidden');
+}
+function doExtend(min){
+  if (!direct){
+    if (cloudUp){ mqttSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
+    document.getElementById('ack').textContent = 'Нет связи';
+    closeExtend();
+    return;
+  }
+  fetch('/extend?min=' + min)
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var j = null;
+      try { j = JSON.parse(t); } catch(e) {}
+      if (j && j.ok && j.autoSec > 0) {
+        document.getElementById('warmLeft').textContent = fmt(j.autoSec);
+        closeExtend(); refresh();
+      } else {
+        closeExtend();
+        alert(j && j.msg ? j.msg : 'Команда не принята — перезайди и повтори');
+      }
+    })
+    .catch(function(e){ closeExtend(); alert('Не удалось связаться с платой: ' + e); });
 }
 function heatOff(){
   heatCmd(curHeat, 0);
@@ -494,14 +531,9 @@ function applyState(d){
       } else ro.classList.add('hidden');
 
       var rs = document.getElementById('runst');
-      if (d.autoSt == 1) {
-        rs.textContent = 'Пуск: накачка топлива, попытка ' + d.att + '/' + d.attMax;
-        rs.classList.remove('hidden');
-      } else if (d.autoSt == 2) {
-        rs.textContent = 'Пуск: стартер работает, попытка ' + d.att + '/' + d.attMax;
-        rs.classList.remove('hidden');
-      } else if (d.autoSt == 3) {
-        rs.textContent = 'Пуск: пауза, попытка ' + d.att + '/' + d.attMax;
+      if (d.autoSt >= 1 && d.autoSt <= 3) {
+        rs.textContent = 'Запуск: ' + (d.autoSt == 3 ? 'пауза, ' : '') +
+                         'попытка ' + d.att + '/' + d.attMax;
         rs.classList.remove('hidden');
       } else rs.classList.add('hidden');
 
@@ -533,10 +565,9 @@ function applyState(d){
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
 }
-
 function refresh(){
   if (direct){
-    fetch(BASE + '/status', {cache:'no-store'})
+    fetch('/status', {cache:'no-store'})
       .then(function(r){ return r.json(); })
       .then(function(d){ applyState(d); })
       .catch(function(){});
@@ -546,7 +577,6 @@ function refresh(){
 }
 setInterval(refresh, 1000);
 refresh();
-
 /* --- обнаружение прямой связи --- */
 function probeDirect(){
   var ctrl = ('AbortController' in window) ? new AbortController() : null;
@@ -631,6 +661,8 @@ function saveAppCfg(){
 }
 document.getElementById('connPill').addEventListener('click', openAppCfg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
+</script>
+<script>
 </script>
 <script>
 if ('serviceWorker' in navigator) {
