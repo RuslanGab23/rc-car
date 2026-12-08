@@ -144,7 +144,7 @@ input[type=range].heat::-moz-range-thumb{
       Закрыть
     </div>
   </div>
-  <div class="btn horn" onclick="cmd('/trunk')">
+  <div class="btn horn" id="trunkBtn" onclick="cmd('/trunk')">
     <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17H5v-5l2.5-4H17l4 4v5h-2"/><circle cx="8" cy="17" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/><path d="M17 8l2.5-4"/></svg></div>
     Багажник
   </div>
@@ -548,8 +548,9 @@ function applyState(d){
       document.getElementById('btnRadio').classList.toggle('on', !!d.radio);
       document.getElementById('btnIgn').classList.toggle('on', !!d.ign);
 
-      document.getElementById('lockOpen').classList.toggle('on', d.lock === 1);
-      document.getElementById('lockClose').classList.toggle('on', d.lock === 0);
+      document.getElementById('lockOpen').classList.toggle('on', !d.lock);
+      document.getElementById('lockClose').classList.toggle('on', !!d.lock);
+      document.getElementById('trunkBtn').classList.toggle('on', !!d.trunk);
 
       for (var i = 0; i < 3; i++) {
         document.getElementById('l' + i).classList.toggle('on', !!((d.light >> i) & 1));
