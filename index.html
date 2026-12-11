@@ -816,6 +816,7 @@ function bleAttach(d){
     });
   }).then(function(){
     bleOn = true; updatePill(); bleUi();
+    localStorage.setItem('bleWant','1');
     bleDev.addEventListener('gattserverdisconnected', function(){
       bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
       if (bleWant) setTimeout(bleAuto, 2000);
@@ -825,7 +826,8 @@ function bleAttach(d){
 function bleAuto(){   // автопереподключение к уже разрешённому устройству
   if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
   navigator.bluetooth.getDevices().then(function(ds){
-    for (var i = 0; i < ds.length; i++) if (ds[i] === bleDev){ bleAttach(bleDev); return; }
+    for (var i = 0; i < ds.length; i++)
+      if (bleDev && ds[i].id === bleDev.id){ bleAttach(bleDev).catch(function(){}); return; }
   }).catch(function(){});
 }
 function bleConnect(){
@@ -842,6 +844,7 @@ function bleConnect(){
     });
 }
 function bleDisconnect(){
+  localStorage.removeItem('bleWant');
   bleWant = false;
   if (bleDev){
     try { bleDev.gatt.disconnect(); } catch(e){}
@@ -854,10 +857,15 @@ function bleUi(){
   document.getElementById('stBle').textContent = bleOn ? 'подключён' : 'не подключён';
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
-function bleRestore(){   // при запуске PWA — тихо вернуть прежнее устройство
+function bleRestore(){
   if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
   navigator.bluetooth.getDevices().then(function(ds){
-    if (ds.length){ bleWant = true; bleAttach(ds[0]); }
+    if (localStorage.getItem('bleWant') !== '1') return;
+    if (!ds.length) return;
+    var d = null;
+    for (var i = 0; i < ds.length; i++) if ((ds[i].name || '') === 'CarKey'){ d = ds[i]; break; }
+    if (!d) d = ds[0];
+    bleWant = true; bleAttach(d).catch(function(){});
   }).catch(function(){});
 }
 bleRestore();
