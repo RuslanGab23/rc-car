@@ -113,8 +113,8 @@ input[type=range].heat::-moz-range-thumb{
   0%,49%{border-color:var(--green);color:var(--green)}
   50%,100%{border-color:var(--border);color:#a0a0c0}
 }
-#connOverlay .modal{min-width:290px;max-width:340px;text-align:left}
 #connOverlay{z-index:20}
+#connOverlay .modal{min-width:290px;max-width:340px;text-align:left}
 #connOverlay .row{display:block;margin:10px 0;padding:10px 12px;border:1px solid var(--border);
   border-radius:10px}
 #connOverlay .row.on{border-color:var(--green)}
@@ -126,6 +126,14 @@ input[type=range].heat::-moz-range-thumb{
 .c-bconn{background:#66bb6a;color:#0b2410}
 .c-ble{background:#2196F3;color:#fff}
 .c-set{background:#8f7a12;color:#ffe28a}
+#bleOverlay{z-index:40}
+#bleOverlay .modal{min-width:280px;max-width:330px;text-align:left}
+#bleOverlay label{display:block;margin:12px 0 6px;font-size:.92em;color:#a0a0c0}
+#bleOverlay .swrow{display:flex;justify-content:space-between;align-items:center;
+  padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin:6px 0}
+#bleOverlay .swrow small{display:block;color:#808098;margin-top:4px}
+#bleOverlay input[type=checkbox]{width:20px;height:20px;accent-color:#26c6da}
+#bleOverlay .topics{color:#808098;font-size:.8em;margin-top:10px}
 #appOverlay{z-index:40}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
@@ -313,19 +321,35 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
+<div class="overlay hidden" id="bleOverlay">
+  <div class="modal">
+    <div class="m-title">BLE · Настройки</div>
+    <div class="swrow">
+      <div><b>AP основной платы</b>
+        <small>точка доступа «RioCar» для OTA и веб-настроек</small></div>
+      <input type="checkbox" id="apMainTgl" onchange="apMainSet(this.checked)">
+    </div>
+    <div class="topics" id="apMainStat"></div>
+    <div class="m-btns" style="margin-top:14px">
+      <button class="m-off" onclick="document.getElementById('bleOverlay').classList.add('hidden')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay hidden" id="connOverlay">
   <div class="modal">
     <div class="m-title">Подключение</div>
     <div class="row" id="rowBroker">
       <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
       <div class="rbtns">
-        <button class="c-set" onclick="document.getElementById('appOverlay').classList.remove('hidden')">Настройки</button>
+        <button class="c-set" onclick="openAppCfg()">Настройки</button>
         <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
       </div>
     </div>
     <div class="row" id="rowBle">
       <div><b>BLE</b><small id="stBle">не подключён</small></div>
       <div class="rbtns">
+        <button class="c-set" onclick="openBleCfg()">Настройки</button>
         <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
       </div>
     </div>
@@ -677,12 +701,7 @@ function connectMqtt(){
   }
   try{
     if (mqttC) mqttC.end(true);
-    var srv = cfg.server;
-    if (location.protocol === 'https:' && srv.indexOf('ws://') === 0){
-      srv = 'wss://' + srv.substring(5);
-      document.getElementById('bstatus').textContent = 'HTTPS-страница не умеет ws:// — поднимаю до ' + srv;
-    }
-    mqttC = mqtt.connect(srv, {
+    mqttC = mqtt.connect(cfg.server, {
       username: cfg.user,
       password: cfg.pass || '',
       clientId: 'rcar_' + Math.random().toString(16).slice(2),
@@ -690,12 +709,12 @@ function connectMqtt(){
       connectTimeout: 8000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; boardMs = 0; updatePill(); broUi();
+      cloudUp = true; boardMs = 0; updatePill();
       mqttC.subscribe(topicBase() + '/state/#');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
     });
-    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); broUi(); });
-    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); broUi(); });
+    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); });
+    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); });
     mqttC.on('error', function(e){
       cloudUp = false; updatePill();
       document.getElementById('bstatus').textContent = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
@@ -735,23 +754,21 @@ function saveAppCfg(){
 }
 /* --- окно подключения --- */
 function openConnDlg(){
-  bleUi();
-  var rb = document.getElementById('rowBroker'), sb = document.getElementById('stBroker'),
-      bb = document.getElementById('btnBconn');
-  rb.classList.toggle('on', cloudUp);
-  sb.textContent = cloudUp ? 'подключён: ' + topicBase() : 'не подключён';
-  bb.textContent = cloudUp ? 'Отключить' : 'Подключить';
+  bleUi(); connUi();
   document.getElementById('connOverlay').classList.remove('hidden');
 }
-function broUi(){
-  document.getElementById('rowBroker').classList.toggle('on', cloudUp);
-  document.getElementById('btnBconn').textContent = cloudUp ? 'Отключить' : 'Подключить';
+function connUi(){
+  var on = cloudUp;
+  document.getElementById('rowBroker').classList.toggle('on', on);
+  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
+  document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
 }
 function toggleBroker(){
-  if (cloudUp && mqttC){ mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); broUi(); }
-  else {
-    document.getElementById('connOverlay').classList.add('hidden');  // подключаемся в фоне, пилюля покажет статус
+  if (cloudUp && mqttC){
+    mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); connUi();
+  } else {
     connectMqtt();
+    document.getElementById('connOverlay').classList.add('hidden');  // коннект идёт в фоне
   }
 }
 /* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
@@ -769,7 +786,20 @@ function blePump(){
   var line = bleBuf.substring(0, i); bleBuf = bleBuf.substring(i + 1);
   if (!line) return;
   var j = null; try { j = JSON.parse(line); } catch(e) { return; }
-  lastState = j; if (!direct) applyState(j);
+  if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
+    lastState = j; if (!direct) applyState(j);
+    return;
+  }
+  // краткий JSON моста: мержим его поля в последнее полное состояние
+  var s = lastState ? JSON.parse(JSON.stringify(lastState)) : {};
+  if ('lock' in j) s.lock = j.lock;
+  if ('trunk' in j) s.trunk = j.trunk;
+  if ('ign' in j) s.ign = j.ign;
+  if ('radio' in j) s.radio = j.radio;
+  if ('warm' in j) s.gen = j.warm;
+  if ('low' in j || 'park' in j || 'hz' in j)
+    s.light = (j.low ? 1 : 0) | (j.park ? 2 : 0) | (j.hz ? 4 : 0);
+  lastState = s; if (!direct) applyState(s);
 }
 function bleAttach(d){
   bleDev = d;
@@ -803,21 +833,21 @@ function bleConnect(){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
+  document.getElementById('stBle').textContent = 'ищу устройства…';
   navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[BLE_SVC] })
     .then(function(d){ bleWant = true; return bleAttach(d); })
     .catch(function(e){
-      if (e && e.name !== 'NotFoundError')
-        document.getElementById('stBle').textContent = 'Ошибка: ' + e.message;
+      document.getElementById('stBle').textContent =
+        (e && e.name === 'NotFoundError') ? 'устройство не выбрано' : 'Ошибка: ' + (e && e.message);
     });
 }
 function bleDisconnect(){
   bleWant = false;
   if (bleDev){
     try { bleDev.gatt.disconnect(); } catch(e){}
-    if (bleDev.forget) try { bleDev.forget(); } catch(e){}   // автоподключение больше не вернёт его само
+    try { if (bleDev.forget) bleDev.forget(); } catch(e){}
     bleDev = null;
   }
-  updatePill(); bleUi();
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
@@ -831,13 +861,19 @@ function bleRestore(){   // при запуске PWA — тихо вернут�
   }).catch(function(){});
 }
 bleRestore();
-setInterval(function(){          // цикл попыток: как только CarBLE появится в эфире — коннект сам
-  if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
-  navigator.bluetooth.getDevices().then(function(ds){
-    for (var i = 0; i < ds.length; i++)
-      if (ds[i] === bleDev || ds[i].name === 'CarBLE'){ bleWant = true; bleAttach(ds[i]); return; }
-  }).catch(function(){});
-}, 10000);
+setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // периодические попытки, пока машины нет в зоне
+
+/* --- настройки BLE: точка доступа основной платы --- */
+function openBleCfg(){
+  document.getElementById('apMainTgl').checked = localStorage.getItem('apMain') === '1';
+  document.getElementById('apMainStat').textContent = '';
+  document.getElementById('bleOverlay').classList.remove('hidden');
+}
+function apMainSet(on){
+  localStorage.setItem('apMain', on ? '1' : '0');
+  cmd('/ap?on=' + (on ? 1 : 0));
+  document.getElementById('apMainStat').textContent = 'Команда отправлена: AP ' + (on ? 'вкл' : 'выкл');
+}
 document.getElementById('connPill').addEventListener('click', openConnDlg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
