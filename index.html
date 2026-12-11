@@ -135,11 +135,11 @@ input[type=range].heat::-moz-range-thumb{
 <div class="card">
   <h2>Замки</h2>
   <div class="cols">
-    <div class="btn lock" id="lockOpen" onclick="cmd('/lockopen')">
+    <div class="btn lock" id="lockOpen" onpointerdown="ldT=Date.now()" onclick="lockCmd('/lockopen')">
       <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></div>
       Открыть
     </div>
-    <div class="btn lock" id="lockClose" onclick="cmd('/lockclose')">
+    <div class="btn lock" id="lockClose" onpointerdown="ldT=Date.now()" onclick="lockCmd('/lockclose')">
       <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
       Закрыть
     </div>
@@ -342,13 +342,19 @@ document.addEventListener('pointermove', function(e){
   if (Math.abs(e.clientX - pdX) > TAP_MOVE || Math.abs(e.clientY - pdY) > TAP_MOVE) tapBad = true;
 }, true);
 document.addEventListener('click', function(e){
-  if (tapBad || Date.now() - pdT >= TAP_MS) { e.stopPropagation(); e.preventDefault(); }
+  var isLock = e.target.closest && e.target.closest('.lock');
+  if (tapBad || (Date.now() - pdT >= TAP_MS && !isLock)) { e.stopPropagation(); e.preventDefault(); }
   tapBad = false;
 }, true);
 
 function fmt(sec){
   var m = Math.floor(sec / 60), s = sec % 60;
   return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+var ldT = 0;
+function lockCmd(u){
+  cmd(u + '?dur=' + Math.min(Date.now() - ldT, 15000));
 }
 
 function cmd(u){
