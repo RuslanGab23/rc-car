@@ -114,16 +114,19 @@ input[type=range].heat::-moz-range-thumb{
   50%,100%{border-color:var(--border);color:#a0a0c0}
 }
 #connOverlay .modal{min-width:290px;max-width:340px;text-align:left}
+#connOverlay{z-index:20}
 #connOverlay .row{display:block;margin:10px 0;padding:10px 12px;border:1px solid var(--border);
   border-radius:10px}
 #connOverlay .row.on{border-color:var(--green)}
 #connOverlay .row small{display:block;color:#808098;margin-top:4px}
 #connOverlay .row .rbtns{display:flex;gap:6px;margin-top:8px}
-#connOverlay button{border:none;border-radius:8px;padding:6px 12px;font-size:.82em;
-  font-weight:600;cursor:pointer;white-space:nowrap}
-#connOverlay .m-set{background:#b8860b;color:#fff}
-#connOverlay .m-broker{background:#66bb6a;color:#0a2a10}
-#connOverlay .m-ble{background:var(--blue);color:#fff}
+#connOverlay button{border:none;border-radius:8px;padding:7px 10px;font-size:.82em;
+  font-weight:600;cursor:pointer;white-space:nowrap;transition:.12s}
+#connOverlay button:active{transform:scale(.94);filter:brightness(1.25)}
+.c-bconn{background:#66bb6a;color:#0b2410}
+.c-ble{background:#2196F3;color:#fff}
+.c-set{background:#8f7a12;color:#ffe28a}
+#appOverlay{z-index:40}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
 #appOverlay input{background:#2a2a3e;border:1px solid var(--border);
@@ -316,14 +319,14 @@ input[type=range].heat::-moz-range-thumb{
     <div class="row" id="rowBroker">
       <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
       <div class="rbtns">
-        <button class="m-set" onclick="document.getElementById('appOverlay').classList.remove('hidden')">Настройки</button>
-        <button class="m-broker" id="btnBconn" onclick="toggleBroker()">Подключить</button>
+        <button class="c-set" onclick="document.getElementById('appOverlay').classList.remove('hidden')">Настройки</button>
+        <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
       </div>
     </div>
     <div class="row" id="rowBle">
       <div><b>BLE</b><small id="stBle">не подключён</small></div>
       <div class="rbtns">
-        <button class="m-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
+        <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
       </div>
     </div>
     <div class="m-btns" style="margin-top:14px">
@@ -674,7 +677,12 @@ function connectMqtt(){
   }
   try{
     if (mqttC) mqttC.end(true);
-    mqttC = mqtt.connect(cfg.server, {
+    var srv = cfg.server;
+    if (location.protocol === 'https:' && srv.indexOf('ws://') === 0){
+      srv = 'wss://' + srv.substring(5);
+      document.getElementById('bstatus').textContent = 'HTTPS-страница не умеет ws:// — поднимаю до ' + srv;
+    }
+    mqttC = mqtt.connect(srv, {
       username: cfg.user,
       password: cfg.pass || '',
       clientId: 'rcar_' + Math.random().toString(16).slice(2),
@@ -682,12 +690,12 @@ function connectMqtt(){
       connectTimeout: 8000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; boardMs = 0; updatePill();
+      cloudUp = true; boardMs = 0; updatePill(); broUi();
       mqttC.subscribe(topicBase() + '/state/#');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
     });
-    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); });
-    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); });
+    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); broUi(); });
+    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); broUi(); });
     mqttC.on('error', function(e){
       cloudUp = false; updatePill();
       document.getElementById('bstatus').textContent = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
@@ -735,9 +743,16 @@ function openConnDlg(){
   bb.textContent = cloudUp ? 'Отключить' : 'Подключить';
   document.getElementById('connOverlay').classList.remove('hidden');
 }
+function broUi(){
+  document.getElementById('rowBroker').classList.toggle('on', cloudUp);
+  document.getElementById('btnBconn').textContent = cloudUp ? 'Отключить' : 'Подключить';
+}
 function toggleBroker(){
-  if (cloudUp && mqttC){ mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); }
-  else connectMqtt();
+  if (cloudUp && mqttC){ mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); broUi(); }
+  else {
+    document.getElementById('connOverlay').classList.add('hidden');  // подключаемся в фоне, пилюля покажет статус
+    connectMqtt();
+  }
 }
 /* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
 var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
@@ -788,7 +803,7 @@ function bleConnect(){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
-  navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:[BLE_SVC]})
+  navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[BLE_SVC] })
     .then(function(d){ bleWant = true; return bleAttach(d); })
     .catch(function(e){
       if (e && e.name !== 'NotFoundError')
@@ -797,7 +812,12 @@ function bleConnect(){
 }
 function bleDisconnect(){
   bleWant = false;
-  if (bleDev) try { bleDev.gatt.disconnect(); } catch(e){}
+  if (bleDev){
+    try { bleDev.gatt.disconnect(); } catch(e){}
+    if (bleDev.forget) try { bleDev.forget(); } catch(e){}   // автоподключение больше не вернёт его само
+    bleDev = null;
+  }
+  updatePill(); bleUi();
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
@@ -811,6 +831,13 @@ function bleRestore(){   // при запуске PWA — тихо вернут�
   }).catch(function(){});
 }
 bleRestore();
+setInterval(function(){          // цикл попыток: как только CarBLE появится в эфире — коннект сам
+  if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
+  navigator.bluetooth.getDevices().then(function(ds){
+    for (var i = 0; i < ds.length; i++)
+      if (ds[i] === bleDev || ds[i].name === 'CarBLE'){ bleWant = true; bleAttach(ds[i]); return; }
+  }).catch(function(){});
+}, 10000);
 document.getElementById('connPill').addEventListener('click', openConnDlg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
