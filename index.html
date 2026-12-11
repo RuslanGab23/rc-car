@@ -101,12 +101,27 @@ input[type=range].heat::-moz-range-thumb{
   width:24px;height:24px;border:none;border-radius:50%;
   background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
 }
-/* --- пилюля связи и окно брокера --- */
+/* --- пилюля связи и окно подключения --- */
 #connPill{position:fixed;top:10px;right:10px;z-index:30;background:#232340;
   border:1px solid var(--border);color:#a0a0c0;border-radius:20px;
-  padding:5px 14px;font-size:.8em;font-weight:600;cursor:pointer}
-#connPill.direct{border-color:var(--green);color:var(--green)}
-#connPill.cloud{border-color:var(--teal);color:var(--teal)}
+  padding:5px 14px;font-size:.8em;font-weight:600;cursor:pointer;
+  transition:border-color .3s,color .3s}
+#connPill.direct,#connPill.broker{border-color:var(--green);color:var(--green)}
+#connPill.ble{border-color:var(--teal);color:var(--teal)}
+#connPill.blink{animation:pillBlink 1.2s steps(1) infinite}
+@keyframes pillBlink{
+  0%,49%{border-color:var(--green);color:var(--green)}
+  50%,100%{border-color:var(--border);color:#a0a0c0}
+}
+#connOverlay .modal{min-width:290px;max-width:340px;text-align:left}
+#connOverlay .row{display:flex;justify-content:space-between;align-items:center;
+  gap:10px;margin:10px 0;padding:10px 12px;border:1px solid var(--border);
+  border-radius:10px}
+#connOverlay .row.on{border-color:var(--green)}
+#connOverlay .row small{display:block;color:#808098;margin-top:4px}
+#connOverlay .row .rbtns{display:flex;gap:6px;flex:none}
+#connOverlay button{border:none;border-radius:8px;padding:8px 12px;font-size:.9em;
+  font-weight:600;cursor:pointer}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
 #appOverlay input{background:#2a2a3e;border:1px solid var(--border);
@@ -293,6 +308,28 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
+<div class="overlay hidden" id="connOverlay">
+  <div class="modal">
+    <div class="m-title">Подключение</div>
+    <div class="row" id="rowBroker">
+      <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
+      <div class="rbtns">
+        <button class="m-off" onclick="document.getElementById('appOverlay').classList.remove('hidden')">Настройки</button>
+        <button class="m-off" id="btnBconn" onclick="toggleBroker()">Подключить</button>
+      </div>
+    </div>
+    <div class="row" id="rowBle">
+      <div><b>BLE</b><small id="stBle">не подключён</small></div>
+      <div class="rbtns">
+        <button class="m-off" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
+      </div>
+    </div>
+    <div class="m-btns" style="margin-top:14px">
+      <button class="m-off" onclick="document.getElementById('connOverlay').classList.add('hidden')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <script>
 var lightMask = 0;
 var ign = false;
@@ -309,6 +346,9 @@ var steerStat = 0;
 var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если файл открыт не с платы
 var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
+var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
+var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWant = false;
+function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
 if (!cfg.server) cfg.server = 'wss://srv2.clusterfly.ru:9994/mqtt';
@@ -322,9 +362,12 @@ function updatePill(){
   var p = document.getElementById('connPill');
   p.className = '';
   if (direct){ p.textContent = 'напрямую'; p.classList.add('direct'); }
-  else if (cloudUp){ p.textContent = 'облако'; p.classList.add('cloud'); }
+  else if (cloudUp && boardAlive()){ p.textContent = 'брокер'; p.classList.add('broker'); }
+  else if (bleOn){ p.textContent = 'BLE'; p.classList.add('ble'); }
+  else if (cloudUp){ p.textContent = 'брокер'; p.classList.add('blink'); }
   else p.textContent = 'офлайн';
 }
+setInterval(updatePill, 1000);   // мигание и устаревание платы пересматриваем ежесекундно
 // все относительные запросы автоматически идут на плату (BASE)
 var _wf = window.fetch.bind(window);
 window.fetch = function(u, o){
@@ -354,9 +397,9 @@ function fmt(sec){
 
 var ldT = 0;
 function lockCmd(u){
-  cmd(u + '?dur=' + Math.min(Date.now() - ldT, 15000));
+  var d = Date.now() - ldT; if (d < 0) d = 0; if (d > 15000) d = 15000;
+  cmd(u + '?dur=' + d);
 }
-
 function cmd(u){
   if (direct){
     fetch(BASE + u).then(function(r){return r.text()})
@@ -367,6 +410,10 @@ function cmd(u){
         refresh();
       })
       .catch(function(){ document.getElementById('ack').textContent = 'Ошибка сети'; });
+  } else if (cloudUp && boardAlive()){
+    mqttSend(u);
+  } else if (bleOn){
+    bleSend(u);
   } else if (cloudUp){
     mqttSend(u);
   } else {
@@ -633,18 +680,20 @@ function connectMqtt(){
       connectTimeout: 8000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; updatePill();
+      cloudUp = true; boardMs = 0; updatePill();
       mqttC.subscribe(topicBase() + '/state/#');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
     });
-    mqttC.on('close', function(){ cloudUp = false; updatePill(); });
-    mqttC.on('offline', function(){ cloudUp = false; updatePill(); });
+    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); });
+    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); });
     mqttC.on('error', function(e){
       cloudUp = false; updatePill();
       document.getElementById('bstatus').textContent = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
     });
-    mqttC.on('message', function(t, m){
+    mqttC.on('message', function(t, m, pkt){
       if (t === topicBase() + '/state/all'){
+        if (pkt && pkt.retain) return;   // retained-старьё зелёный не зажигает
+        boardMs = Date.now();
         try{
           lastState = JSON.parse(m.toString());
           if (!direct) applyState(lastState);
@@ -674,7 +723,93 @@ function saveAppCfg(){
   document.getElementById('appOverlay').classList.add('hidden');
   connectMqtt();
 }
-document.getElementById('connPill').addEventListener('click', openAppCfg);
+/* --- окно подключения --- */
+function openConnDlg(){
+  bleUi();
+  var rb = document.getElementById('rowBroker'), sb = document.getElementById('stBroker'),
+      bb = document.getElementById('btnBconn');
+  rb.classList.toggle('on', cloudUp);
+  sb.textContent = cloudUp ? 'подключён: ' + topicBase() : 'не подключён';
+  bb.textContent = cloudUp ? 'Отключить' : 'Подключить';
+  document.getElementById('connOverlay').classList.remove('hidden');
+}
+function toggleBroker(){
+  if (cloudUp && mqttC){ mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); }
+  else connectMqtt();
+}
+/* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
+var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+    BLE_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e',   // запись: команды
+    BLE_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // уведомления: state/all
+function bleSend(u){
+  if (!bleOn || !bleWr) return;
+  var d = new TextEncoder().encode(u.substring(1) + '\n');
+  if (d.length > 512) d = d.subarray(0, 512);
+  bleWr.writeValue(d).catch(function(){});
+}
+function blePump(){
+  var i = bleBuf.lastIndexOf('\n'); if (i < 0) return;
+  var line = bleBuf.substring(0, i); bleBuf = bleBuf.substring(i + 1);
+  if (!line) return;
+  var j = null; try { j = JSON.parse(line); } catch(e) { return; }
+  lastState = j; if (!direct) applyState(j);
+}
+function bleAttach(d){
+  bleDev = d;
+  return d.gatt.connect().then(function(s){
+    bleC = s; return s.getPrimaryService(BLE_SVC);
+  }).then(function(svc){
+    return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
+  }).then(function(cs){
+    bleWr = cs[1];
+    return cs[0].startNotifications().then(function(ch){
+      ch.addEventListener('characteristicvaluechanged', function(ev){
+        bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+      });
+    });
+  }).then(function(){
+    bleOn = true; updatePill(); bleUi();
+    bleDev.addEventListener('gattserverdisconnected', function(){
+      bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
+      if (bleWant) setTimeout(bleAuto, 2000);
+    });
+  });
+}
+function bleAuto(){   // автопереподключение к уже разрешённому устройству
+  if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
+  navigator.bluetooth.getDevices().then(function(ds){
+    for (var i = 0; i < ds.length; i++) if (ds[i] === bleDev){ bleAttach(bleDev); return; }
+  }).catch(function(){});
+}
+function bleConnect(){
+  if (!('bluetooth' in navigator)){
+    document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
+    return;
+  }
+  navigator.bluetooth.requestDevice({ filters:[{ services:[BLE_SVC] }] })
+    .then(function(d){ bleWant = true; return bleAttach(d); })
+    .catch(function(e){
+      if (e && e.name !== 'NotFoundError')
+        document.getElementById('stBle').textContent = 'Ошибка: ' + e.message;
+    });
+}
+function bleDisconnect(){
+  bleWant = false;
+  if (bleDev) try { bleDev.gatt.disconnect(); } catch(e){}
+}
+function bleUi(){
+  document.getElementById('rowBle').classList.toggle('on', bleOn);
+  document.getElementById('stBle').textContent = bleOn ? 'подключён' : 'не подключён';
+  document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
+}
+function bleRestore(){   // при запуске PWA — тихо вернуть прежнее устройство
+  if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
+  navigator.bluetooth.getDevices().then(function(ds){
+    if (ds.length){ bleWant = true; bleAttach(ds[0]); }
+  }).catch(function(){});
+}
+bleRestore();
+document.getElementById('connPill').addEventListener('click', openConnDlg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
 <script>
