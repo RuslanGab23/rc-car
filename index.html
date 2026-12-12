@@ -386,7 +386,11 @@ if (!cfg.car) cfg.car = 'rio';
 function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
 function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
 function mqttSend(u){ if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1)); }
-function rawSend(u){ if (direct) fetch(BASE + u); else if (cloudUp) mqttSend(u); }
+function rawSend(u){
+  if (direct) fetch(BASE + u);
+  else if (cloudUp) mqttSend(u);
+  else if (bleOn) bleSend(u);
+}
 function updatePill(){
   var p = document.getElementById('connPill');
   p.className = '';
