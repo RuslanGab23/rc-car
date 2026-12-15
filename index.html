@@ -306,13 +306,13 @@ input[type=range].heat::-moz-range-thumb{
   <div class="modal">
     <div class="m-title">Приложение · Брокер</div>
     <label>Сервер (wss)</label>
-    <input id="apServer" placeholder="wss://srv2.clusterfly.ru:9994/mqtt">
+    <input id="apServer" placeholder="wss://m7.wqtt.ru:23351">
     <label>Логин (user_xxxxxxx)</label>
-    <input id="apUser">
+    <input id="apUser" placeholder="u_9355IN">
     <label>Пароль</label>
     <input id="apPass" type="password">
     <label>Код машины</label>
-    <input id="apCar" placeholder="rio">
+    <input id="apCar" placeholder="car1">
     <div class="topics" id="bstatus"></div>
     <div class="m-btns" style="margin-top:14px">
       <button class="m-ok" onclick="saveAppCfg()">Подключить</button>
@@ -380,8 +380,10 @@ var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWan
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
-if (!cfg.server) cfg.server = 'wss://srv2.clusterfly.ru:9994/mqtt';
-if (!cfg.car) cfg.car = 'rio';
+if (!cfg.server) cfg.server = 'wss://m7.wqtt.ru:23351';
+if (!cfg.user)  cfg.user  = 'u_9355IN';
+if (!cfg.pass)  cfg.pass  = 'U9y9Gucy';
+if (!cfg.car)   cfg.car   = 'car1';
 
 function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
 function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
