@@ -295,28 +295,12 @@ input[type=range].heat::-moz-range-thumb{
       <button class="m-ok" onclick="doExtend(15)">+15 мин</button>
       <button class="m-ok" onclick="doExtend(20)">+20 мин</button>
       <button class="m-ok" onclick="doExtend(25)">+25 мин</button>
-      <button class="m-ok" onclick="openWarmSet()">Настроить</button>
       <button class="m-off" onclick="closeExtend()">Отмена</button>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="wsOverlay">
-  <div class="modal">
-    <div class="m-title">Настроить время прогрева</div>
-    <div style="margin:4px 0 18px">
-      <input id="wsMin" type="number" min="1" max="60" inputmode="numeric" placeholder="минуты"
-        style="width:100%;font-size:1.4em;padding:10px;border-radius:8px;border:1px solid var(--border);background:#2a2a3e;color:#e0e0e0;text-align:center;outline:none;user-select:text;-webkit-user-select:text">
-      <div style="color:#808098;font-size:.85em;margin-top:8px">Остаток будет выставлен на это значение (1&#8211;60 мин)</div>
-    </div>
-    <div class="m-btns">
-      <button class="m-ok" onclick="doWarmSet()">Готово</button>
-      <button class="m-off" onclick="closeWarmSet()">Отмена</button>
-    </div>
-  </div>
-</div>
-
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="mqtt.min.js"></script>
 
 <div class="overlay hidden" id="appOverlay">
   <div class="modal">
@@ -574,8 +558,6 @@ function closeExtend(){
 }
 function doExtend(min){
   if (!direct){
-    if (cloudUp && boardAlive()){ mqttSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
-    if (bleOn){ bleSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
     if (cloudUp){ mqttSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
     document.getElementById('ack').textContent = 'Нет связи';
     closeExtend();
@@ -596,46 +578,6 @@ function doExtend(min){
     })
     .catch(function(e){ closeExtend(); alert('Не удалось связаться с платой: ' + e); });
 }
-function openWarmSet(){
-  document.getElementById('extOverlay').classList.add('hidden');
-  var inp = document.getElementById('wsMin');
-  inp.value = '';
-  document.getElementById('wsOverlay').classList.remove('hidden');
-  setTimeout(function(){ inp.focus(); }, 50);
-}
-function closeWarmSet(){
-  document.getElementById('wsOverlay').classList.add('hidden');
-  unlockBody();
-}
-function doWarmSet(){
-  var v = parseInt(document.getElementById('wsMin').value, 10);
-  if (!(v >= 1 && v <= 60)) { alert('Введите минуты от 1 до 60'); return; }
-  if (direct){
-    fetch('/warmset?min=' + v)
-      .then(function(r){ return r.text(); })
-      .then(function(t){
-        var j = null;
-        try { j = JSON.parse(t); } catch(e) {}
-        if (j && j.ok) {
-          if (j.autoSec) document.getElementById('warmLeft').textContent = fmt(j.autoSec);
-          closeWarmSet(); refresh();
-        } else {
-          closeWarmSet();
-          alert(j && j.msg ? j.msg : 'Команда не принята');
-        }
-      })
-      .catch(function(e){ closeWarmSet(); alert('Не удалось связаться с платой: ' + e); });
-    return;
-  }
-  if (cloudUp && boardAlive()){ mqttSend('/warmset?n=' + v); closeWarmSet(); refresh(); return; }
-  if (bleOn){ bleSend('/warmset?n=' + v); closeWarmSet(); refresh(); return; }
-  if (cloudUp){ mqttSend('/warmset?n=' + v); closeWarmSet(); refresh(); return; }
-  document.getElementById('ack').textContent = 'Нет связи';
-  closeWarmSet();
-}
-document.getElementById('wsMin').addEventListener('keydown', function(e){
-  if (e.key === 'Enter') { e.preventDefault(); doWarmSet(); }
-});
 function heatOff(){
   heatCmd(curHeat, 0);
   if (curHeat === 3) steerPct = 0; else seatPct[curHeat-1] = 0;
