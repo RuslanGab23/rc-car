@@ -110,13 +110,6 @@ input[type=range].heat::-moz-range-thumb{
 #connPill.direct,#connPill.broker{border-color:var(--green);color:var(--green)}
 #connPill.ble{border-color:var(--teal);color:var(--teal)}
 #connPill.blink{animation:pillBlink 1.2s steps(1) infinite}
-#voltPill{position:fixed;top:10px;left:10px;z-index:30;font-size:1.1em;font-weight:600;
-  color:#fb8c00;display:flex;align-items:center;gap:4px;pointer-events:none}
-#voltPill svg{width:15px;height:15px;flex:none}
-.trow{display:flex;justify-content:space-between;margin:2px 4px 8px;
-  font-size:1.1em;font-weight:600}
-#tEng{color:var(--red)}
-#tCab{color:var(--green)}
 @keyframes pillBlink{
   0%,49%{border-color:var(--green);color:var(--green)}
   50%,100%{border-color:var(--border);color:#a0a0c0}
@@ -151,6 +144,14 @@ input[type=range].heat::-moz-range-thumb{
 .cfgtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .cfgtabs button{border:1px solid var(--border);background:#20203a;color:var(--text);border-radius:8px;padding:7px 10px;font-size:.85em;cursor:pointer}
 .cfgtabs button.on{border-color:var(--teal);color:var(--teal)}
+.cfgmenu{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.cfgmenu-btn{display:flex;justify-content:space-between;align-items:center;background:#20203a;border:1px solid var(--border);border-radius:10px;padding:13px 14px;color:var(--text);font-size:.95em;font-weight:600;cursor:pointer;text-align:left}
+.cfgmenu-btn:active{transform:scale(.97);filter:brightness(1.2)}
+.cfgmenu-btn .arr{color:#808098}
+.cfgtop{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+.cfgtop b{color:#38bdf8;font-size:1em}
+.cfgback{background:#232340;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 10px;font-size:.85em;cursor:pointer}
+#cfgOverlay .modal{max-height:85vh;overflow:auto}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
 .crow label{flex:1;font-size:.9em}
 .crow input[type=number],.crow select{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:5px 7px;width:110px;font-size:.92em;outline:none;text-align:right}
@@ -179,7 +180,6 @@ input[type=range].heat::-moz-range-thumb{
 <div class="wrap">
 
 <div id="connPill">офлайн</div>
-<div id="voltPill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg><span id="vbat">—</span>V</div>
 
 <button id="bigbtn" class="bigbtn" title="Короткое нажатие: прогрев/всё выкл. Удержание: выкл. только зажигание">
   <svg viewBox="0 0 24 24" width="58" height="58" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -191,7 +191,6 @@ input[type=range].heat::-moz-range-thumb{
 <div id="warm" class="warm hidden" onclick="openExtend()">Прогрев: <span id="warmLeft">20:00</span></div>
 <div id="runst" class="runst hidden"></div>
 <div id="roff" class="warm hidden">Магнитола выключается: <span id="roffLeft">0:05</span></div>
-<div class="trow"><span id="tEng">—</span><span id="tCab">—</span></div>
 
 <div class="card">
   <h2>Замки</h2>
@@ -227,6 +226,7 @@ input[type=range].heat::-moz-range-thumb{
 
 <div class="card">
   <h2>Свет</h2>
+  <div id="lfb" style="text-align:center;color:#808098;font-size:.85em;min-height:1.2em"></div>
   <div class="cols">
     <div class="btn teal" id="l0" onclick="setLight(0)">
       <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a7 7 0 0 1 0 14z"/><path d="M12.5 7.5 19 5.5"/><path d="M12.5 12H19"/><path d="M12.5 16.5 19 18.5"/></svg></div>
@@ -661,12 +661,6 @@ function applyState(d){
       dfrR = !!d.dfrR;
       steerStat = d.steerStat || 0;
       if ('ap' in d) apUi(d.ap);
-      var vb = document.getElementById('vbat');
-      vb.textContent = (d.vbat && d.vbat > 50) ? (d.vbat / 10).toFixed(1) : '—';
-      var te = document.getElementById('tEng');
-      te.textContent = (d.t2 != null && d.t2 > -100) ? d.t2.toFixed(1) + '°' : '—';
-      var tc = document.getElementById('tCab');
-      tc.textContent = (d.t1 != null && d.t1 > -100) ? d.t1.toFixed(1) + '°' : '—';
       holdMs = d.holdMs || 1000;
 
       var cls = 'bigbtn';
@@ -705,6 +699,10 @@ function applyState(d){
       for (var i = 0; i < 3; i++) {
         document.getElementById('l' + i).classList.toggle('on', !!((d.light >> i) & 1));
       }
+      var lf = document.getElementById('lfb');
+      if (lf) lf.textContent = 'Ближний: ' + (d.lo ? 'горит' : 'нет') +
+        ' \u00b7 Габариты: ' + (d.pa ? 'горят' : 'нет') +
+        ' \u00b7 Б2: ' + (d.b2 ? 'вкл' : 'выкл') + ' \u00b7 Г2: ' + (d.g2 ? 'вкл' : 'выкл');
 
       var b1 = document.getElementById('seat1'), p1 = seatPct[0];
       b1.classList.toggle('on', p1 > 0);
@@ -779,6 +777,7 @@ function connectMqtt(){
     mqttC.on('connect', function(){
       cloudUp = true; boardMs = 0; updatePill();
       mqttC.subscribe(topicBase() + '/state/#');
+      mqttC.publish(topicBase() + '/cmd', 'mqtt_now');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
     });
     mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); });
@@ -850,25 +849,28 @@ function bleSend(u){
   bleWr.writeValue(d).catch(function(){});
 }
 function blePump(){
-  var i = bleBuf.lastIndexOf('\n'); if (i < 0) return;
-  var line = bleBuf.substring(0, i); bleBuf = bleBuf.substring(i + 1);
-  if (!line) return;
-  if (line.indexOf('#CFG|')===0){ cfgHandle(line); return; }
-  var j = null; try { j = JSON.parse(line); } catch(e) { return; }
-  if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
-    lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j);
-    return;
+  var nl;
+  while ((nl = bleBuf.indexOf('\n')) >= 0){
+    var line = bleBuf.substring(0, nl).replace(/\r/g, '');
+    bleBuf = bleBuf.substring(nl + 1);
+    if (!line) continue;
+    if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
+    var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
+    if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
+      lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j);
+      continue;
+    }
+    // краткий JSON моста: мержим его поля в последнее полное состояние
+    var s = lastState ? JSON.parse(JSON.stringify(lastState)) : {};
+    if ('lock' in j) s.lock = j.lock;
+    if ('trunk' in j) s.trunk = j.trunk;
+    if ('ign' in j) s.ign = j.ign;
+    if ('radio' in j) s.radio = j.radio;
+    if ('warm' in j) s.gen = j.warm;
+    if ('low' in j || 'park' in j || 'hz' in j)
+      s.light = (j.low ? 1 : 0) | (j.park ? 2 : 0) | (j.hz ? 4 : 0);
+    lastState = s; if (!direct) applyState(s);
   }
-  // краткий JSON моста: мержим его поля в последнее полное состояние
-  var s = lastState ? JSON.parse(JSON.stringify(lastState)) : {};
-  if ('lock' in j) s.lock = j.lock;
-  if ('trunk' in j) s.trunk = j.trunk;
-  if ('ign' in j) s.ign = j.ign;
-  if ('radio' in j) s.radio = j.radio;
-  if ('warm' in j) s.gen = j.warm;
-  if ('low' in j || 'park' in j || 'hz' in j)
-    s.light = (j.low ? 1 : 0) | (j.park ? 2 : 0) | (j.hz ? 4 : 0);
-  lastState = s; if (!direct) applyState(s);
 }
 function bleAttach(d){
   bleDev = d;
@@ -979,15 +981,32 @@ function apToggle(){
 document.getElementById('connPill').addEventListener('click', openConnDlg);
 
 // ================= НАСТРОЙКИ ПО BLE =================
-var cfgAuthOk=false, cfgCur='run', cfgData={}, cfgRssi=[], cfgPkeDel=[], cfgPendAct=[];
+var cfgAuthOk=false, cfgCur='', cfgData={}, cfgRssi=[], cfgPkeDel=[], cfgPendAct=[];
 
+var rawQ = Promise.resolve();
 function bleSendRaw(u){
   if (!bleOn || !bleWr) return;
-  var d = new TextEncoder().encode(u + '\n');
-  if (d.length > 512) d = d.subarray(0, 512);
-  bleWr.writeValue(d).catch(function(){});
+  var enc = new TextEncoder(), parts = [];
+  var b = enc.encode(u + '\n');
+  if (b.length <= 512){ parts.push(b); }
+  else {                              // длинный SET: режем по полям — плата применит по частям
+    var si = u.indexOf('|set|');
+    if (si < 0) return;
+    var pi = u.indexOf('|', si + 5);
+    var head = u.substring(0, pi + 1);
+    var ps = u.substring(pi + 1).split('&'), cur = head, has = false;
+    for (var k = 0; k < ps.length; k++){
+      var cand = cur + (has ? '&' : '') + ps[k];
+      if (has && enc.encode(cand).length > 480){
+        parts.push(enc.encode(cur + '\n')); cur = head + ps[k];
+      } else { cur = cand; has = true; }
+    }
+    if (has) parts.push(enc.encode(cur + '\n'));
+  }
+  parts.forEach(function(p){
+    rawQ = rawQ.then(function(){ return bleWr.writeValue(p); }).catch(function(){});
+  });
 }
-
 function cfgOpen(){
   if (!bleOn){ alert('Сначала подключитесь к плате по BLE'); return; }
   document.getElementById('cfgOverlay').classList.remove('hidden');
@@ -1013,28 +1032,37 @@ function cfgAuthUi(ok){
   if(ok){
     cfgAuthOk=true;
     ab.classList.remove('on'); mb.classList.add('on');
-    cfgGo('run');
+    cfgGo('');
   } else {
     cfgAuthOk=false;
     ab.classList.add('on'); mb.classList.remove('on');
     document.getElementById('cfgMsg').textContent='Неверный пароль или сессия истекла';
   }
 }
-
 var CFGT=[['run','Запуск'],['heat','Подогрев'],['new','Свет и сервис'],['sig','Сигнализация'],['pke','Бесключевой']];
+var cfgSeq=0;
+function cfgArm(msg){
+  var s=++cfgSeq; cfgMsg2(msg);
+  setTimeout(function(){ if(s===cfgSeq) cfgMsg2('Нет ответа платы — проверьте BLE'); },4000);
+}
 function cfgGo(p){
-  cfgCur=p; cfgMsg2('');
+  cfgCur=p;
+  if(p===''){ cfgMsg2(''); cfgRender(); return; }
+  cfgArm('Загрузка…');
+  if(cfgData[p]) cfgRender();
   bleSendRaw('#CFG|get|'+p);
   if(p==='pke') bleSendRaw('#CFG|get|rssi');
 }
-
 function cfgHandle(line){
   var p1=line.indexOf('|',5); if(p1<0) return;
   var page=line.substring(5,p1), body=line.substring(p1+1);
   var o; try{ o=JSON.parse(body); }catch(e){ return; }
+  cfgSeq++;                                  // живой ответ — гасим таймаут
   if(page==='auth'){ cfgAuthUi(!!o.auth); return; }
-  if(page==='set'){
-    if(!o.auth){ cfgAuthUi(false); return; }
+  var ks=Object.keys(o);
+  // ответ на сохранение: плата отвечает и как #CFG|set|{...}, и как #CFG|<страница>|{"ok":..}
+  if(page==='set' || (ks.indexOf('ok')>=0 && ks.length<=2)){
+    if(o.auth===0){ cfgAuthUi(false); return; }
     if(o.ok){
       cfgMsg2('Сохранено');
       cfgPkeDel=[]; cfgPendAct=[];
@@ -1047,7 +1075,6 @@ function cfgHandle(line){
   if(o.auth===0 && !('users' in o) && !('starter' in o)){ cfgAuthUi(false); return; }
   cfgData[page]=o; cfgRender();
 }
-
 // ---- спецификация страниц (GET-ключ -> SET-имя, если отличатся) ----
 var ACTN=['ничего','магнитола','зажигание','автозапуск','всё выкл','выкл зажигание','багажник','заж.+стартер'];
 var FLASH=['0','1','2','3'];
@@ -1131,7 +1158,8 @@ var CFGF={
   F('aw1','Окно запуска по уровню: веб','cb'),
   F('aw2','Окно запуска по уровню: бесключевой','cb'),
   F('aw3','Окно запуска по уровню: пульт','cb'),
-  F('aw4','Окно запуска по уровню: физический','cb')]
+  F('aw4','Окно запуска по уровню: физический','cb'),
+  F('prLight','Свет \u00abпосле поездки\u00bb, с',0,300,5)]
 };
 
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -1149,12 +1177,19 @@ function rssiBar(r){
 
 function cfgRender(){
   var p=cfgCur,b=document.getElementById('cfgBody');
-  var th='<div class="cfgtabs">';
-  for(var t=0;t<CFGT.length;t++)
-    th+='<button onclick="cfgGo(\''+CFGT[t][0]+'\')"'+(CFGT[t][0]===p?' class="on"':'')+'>'+CFGT[t][1]+'</button>';
-  th+='</div>';
-  if(p==='pke'){ b.innerHTML=th+renderPke(); cfgRssiUi(); return; }
-  var fs=CFGF[p]||[],d=cfgData[p]||{},h=th;
+  if(p===''){                                // меню страниц
+    var m='<div class="cfgmenu">';
+    for(var t=0;t<CFGT.length;t++)
+      m+='<button class="cfgmenu-btn" onclick="cfgGo(\''+CFGT[t][0]+'\')"><span>'+CFGT[t][1]+'</span><span class="arr">›</span></button>';
+    m+='</div>';
+    b.innerHTML=m;
+    return;
+  }
+  var ttl='';
+  for(var t2=0;t2<CFGT.length;t2++) if(CFGT[t2][0]===p) ttl=CFGT[t2][1];
+  var h='<div class="cfgtop"><button class="cfgback" onclick="cfgGo(\'\')">‹ Меню</button><b>'+ttl+'</b></div>';
+  if(p==='pke'){ b.innerHTML=h+renderPke(); cfgRssiUi(); return; }
+  var fs=CFGF[p]||[],d=cfgData[p]||{};
   for(var i=0;i<fs.length;i++){
     var f=fs[i];
     if(f.sel){
@@ -1168,7 +1203,6 @@ function cfgRender(){
   }
   b.innerHTML=h;
 }
-
 function renderPke(){
   var d=cfgData.pke||{},h='';
   h+='<div class="pkecard"><div class="pkerow"><b>Бесключевой доступ</b><input type="checkbox" id="pk_en"'+(d.en?' checked':'')+'></div>';
@@ -1282,15 +1316,11 @@ function collectPke(){
   return q;
 }
 function cfgSave(){
-  if(!cfgAuthOk){ cfgAuthUi(false); return; }
   var q=(cfgCur==='pke')?collectPke():collectForm(cfgCur);
   if(!q){ cfgMsg2('Нет изменений'); return; }
-  cfgMsg2('Отправляем…');
+  cfgArm('Отправляем…');
   bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
 }
-
-
-
 if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
 <script>
