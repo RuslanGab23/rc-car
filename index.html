@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f0f1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -91,8 +91,9 @@ a.btn{text-decoration:none}
   width:190px;margin:0;cursor:pointer}
 input[type=range].heat{
   -webkit-appearance:none;appearance:none;height:8px;border-radius:4px;
-  background:#2a2a3e;outline:none;
+  background:#2a2a3e;outline:none;touch-action:none;
 }
+#heatOverlay{overflow:hidden}
 input[type=range].heat::-webkit-slider-thumb{
   -webkit-appearance:none;width:24px;height:24px;border-radius:50%;
   background:var(--teal);cursor:pointer;box-shadow:0 0 10px rgba(38,198,218,.6);
@@ -126,14 +127,6 @@ input[type=range].heat::-moz-range-thumb{
 .c-bconn{background:#66bb6a;color:#0b2410}
 .c-ble{background:#2196F3;color:#fff}
 .c-set{background:#8f7a12;color:#ffe28a}
-#bleOverlay{z-index:40}
-#bleOverlay .modal{min-width:280px;max-width:330px;text-align:left}
-#bleOverlay label{display:block;margin:12px 0 6px;font-size:.92em;color:#a0a0c0}
-#bleOverlay .swrow{display:flex;justify-content:space-between;align-items:center;
-  padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin:6px 0}
-#bleOverlay .swrow small{display:block;color:#808098;margin-top:4px}
-#bleOverlay input[type=checkbox]{width:20px;height:20px;accent-color:#26c6da}
-#bleOverlay .topics{color:#808098;font-size:.8em;margin-top:10px}
 #appOverlay{z-index:40}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
@@ -142,6 +135,34 @@ input[type=range].heat::-moz-range-thumb{
   user-select:text;-webkit-user-select:text}
 #appOverlay input:focus{border-color:var(--blue)}
 #appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
+/* --- настройки по BLE --- */
+#cfgOverlay .modal{min-width:300px;max-width:380px;text-align:left}
+.cfgbox{display:none}.cfgbox.on{display:block}
+.cfgtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.cfgtabs button{border:1px solid var(--border);background:#20203a;color:var(--text);border-radius:8px;padding:7px 10px;font-size:.85em;cursor:pointer}
+.cfgtabs button.on{border-color:var(--teal);color:var(--teal)}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.crow label{flex:1;font-size:.9em}
+.crow input[type=number],.crow select{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:5px 7px;width:110px;font-size:.92em;outline:none;text-align:right}
+.pkecard{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0}
+.pkecard .pt{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.pkecard .pt small{font-weight:400;color:#808098;word-break:break-all;text-align:right}
+.pkerow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0;font-size:.88em}
+.pkerow span{color:#a0a0c0}
+.pkerow select{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:4px 6px;font-size:.95em;outline:none;max-width:160px}
+.pkname{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:5px 7px;width:140px;font-size:.95em;outline:none;user-select:text;-webkit-user-select:text}
+.pknum{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:5px 7px;width:76px;font-size:.95em;outline:none;text-align:right}
+.rssibar{display:inline-block;width:70px;height:6px;border-radius:3px;background:#2a2a3e;vertical-align:middle}
+.rssibar i{display:block;height:6px;border-radius:3px;background:var(--teal)}
+.rssi-ok{background:var(--green)!important}.rssi-mid{background:#ffb300!important}.rssi-bad{background:var(--red)!important}
+.pends{border-top:1px dashed var(--border);margin-top:10px;padding-top:8px}
+.cfgmsg{min-height:1.2em;font-size:.85em;color:#9fa8da;margin-top:8px}
+.cfgbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.cfgbtns .m-ok{background:var(--teal);color:#04222a;border:none;border-radius:8px;padding:8px 14px;font-size:.9em;font-weight:600;cursor:pointer}
+.cfgbtns .m-off{background:#232340;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:.9em;font-weight:600;cursor:pointer}
+.delbtn{background:#3a1e22;color:var(--red);border:1px solid var(--red);border-radius:8px;padding:6px 12px;font-size:.85em;font-weight:600;cursor:pointer}
+#cfgOverlay input[type=password]{background:#2a2a3e;border:1px solid var(--border);color:#fff;border-radius:6px;padding:8px;width:100%;font-size:1em;outline:none;user-select:text;-webkit-user-select:text}
+#cfgOverlay input[type=checkbox]{width:18px;height:18px;accent-color:#26c6da}
 </style>
 </head>
 <body>
@@ -321,35 +342,20 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
-<div class="overlay hidden" id="bleOverlay">
-  <div class="modal">
-    <div class="m-title">BLE · Настройки</div>
-    <div class="swrow">
-      <div><b>AP основной платы</b>
-        <small>точка доступа «RioCar» для OTA и веб-настроек</small></div>
-      <input type="checkbox" id="apMainTgl" onchange="apMainSet(this.checked)">
-    </div>
-    <div class="topics" id="apMainStat"></div>
-    <div class="m-btns" style="margin-top:14px">
-      <button class="m-off" onclick="document.getElementById('bleOverlay').classList.add('hidden')">Закрыть</button>
-    </div>
-  </div>
-</div>
-
 <div class="overlay hidden" id="connOverlay">
   <div class="modal">
     <div class="m-title">Подключение</div>
-    <div class="row" id="rowBroker">
+     <div class="row" id="rowBroker">
       <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
       <div class="rbtns">
         <button class="c-set" onclick="openAppCfg()">Настройки</button>
         <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
       </div>
     </div>
-    <div class="row" id="rowBle">
+   <div class="row" id="rowBle">
       <div><b>BLE</b><small id="stBle">не подключён</small></div>
       <div class="rbtns">
-        <button class="c-set" onclick="openBleCfg()">Настройки</button>
+        <button class="c-set" onclick="cfgOpen()">Настройки</button>
         <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
       </div>
     </div>
@@ -498,6 +504,26 @@ function setLight(ch){
 function defrost(n){
   cmd('/defrost?n=' + n);   // чистый импульс; подсветку рисует refresh() по реальным входам
 }
+/* --- обнаружение прямой связи --- */
+function probeDirect(){
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var opts = {cache:'no-store'};
+  if (ctrl){
+    opts.signal = ctrl.signal;
+    setTimeout(function(){ ctrl.abort(); }, 1500);
+  }
+  fetch(BASE + '/status', opts)
+    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
+    .catch(function(){ setDirect(false); });
+}
+function setDirect(v){
+  if (v === direct) return;
+  direct = v;
+  updatePill();
+  if (v) refresh();
+}
+setInterval(probeDirect, 7000);
+probeDirect();
 
 var bigbtn = document.getElementById('bigbtn');
 var pressTimer = null, longFired = false;
@@ -675,25 +701,8 @@ function refresh(){
 setInterval(refresh, 1000);
 refresh();
 /* --- обнаружение прямой связи --- */
-function probeDirect(){
-  var ctrl = ('AbortController' in window) ? new AbortController() : null;
-  var opts = {cache:'no-store'};
-  if (ctrl){
-    opts.signal = ctrl.signal;
-    setTimeout(function(){ ctrl.abort(); }, 1500);
-  }
-  fetch(BASE + '/status', opts)
-    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
-    .catch(function(){ setDirect(false); });
-}
-function setDirect(v){
-  if (v === direct) return;
-  direct = v;
-  updatePill();
-  if (v) refresh();
-}
-setInterval(probeDirect, 7000);
-probeDirect();
+
+
 
 /* --- MQTT --- */
 function connectMqtt(){
@@ -740,6 +749,7 @@ function connectMqtt(){
   }
 }
 
+
 /* --- окно настроек приложения --- */
 function openAppCfg(){
   document.getElementById('apServer').value = cfg.server || '';
@@ -758,17 +768,6 @@ function saveAppCfg(){
   document.getElementById('appOverlay').classList.add('hidden');
   connectMqtt();
 }
-/* --- окно подключения --- */
-function openConnDlg(){
-  bleUi(); connUi();
-  document.getElementById('connOverlay').classList.remove('hidden');
-}
-function connUi(){
-  var on = cloudUp;
-  document.getElementById('rowBroker').classList.toggle('on', on);
-  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
-  document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
-}
 function toggleBroker(){
   if (cloudUp && mqttC){
     mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); connUi();
@@ -777,6 +776,19 @@ function toggleBroker(){
     document.getElementById('connOverlay').classList.add('hidden');  // коннект идёт в фоне
   }
 }
+
+
+/* --- окно подключения --- */
+function openConnDlg(){
+  bleUi(); connUi();
+  document.getElementById('connOverlay').classList.remove('hidden');
+}
+function connUi(){
+  var on = cloudUp;
+  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
+  document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
+}
+
 /* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
 var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     BLE_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e',   // запись: команды
@@ -787,13 +799,20 @@ function bleSend(u){
   if (d.length > 512) d = d.subarray(0, 512);
   bleWr.writeValue(d).catch(function(){});
 }
+function bleSendRaw(u){
+  if (!bleOn || !bleWr) return;
+  var d = new TextEncoder().encode(u + '\n');
+  if (d.length > 512) d = d.subarray(0, 512);
+  bleWr.writeValue(d).catch(function(){});
+}
 function blePump(){
   var i = bleBuf.lastIndexOf('\n'); if (i < 0) return;
   var line = bleBuf.substring(0, i); bleBuf = bleBuf.substring(i + 1);
   if (!line) return;
+  if (line.indexOf('#CFG|')===0){ cfgHandle(line); return; }
   var j = null; try { j = JSON.parse(line); } catch(e) { return; }
   if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
-    lastState = j; if (!direct) applyState(j);
+    lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j);
     return;
   }
   // краткий JSON моста: мержим его поля в последнее полное состояние
@@ -890,7 +909,6 @@ function bleRestore(){
   }).catch(function(){});
 }
 bleRestore();
-setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // периодические попытки, пока машины нет в зоне
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden && bleWant && !bleOn) bleAuto();
 });
@@ -899,24 +917,353 @@ if (navigator.bluetooth && navigator.bluetooth.addEventListener){
     if (bleWant && !bleOn) bleAuto();
   }); } catch(e){}
 }
+setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // периодические попытки, пока машины нет в зоне
+
 /* --- настройки BLE: точка доступа основной платы --- */
-function openBleCfg(){
-  document.getElementById('apMainTgl').checked = localStorage.getItem('apMain') === '1';
-  document.getElementById('apMainStat').textContent = '';
-  document.getElementById('bleOverlay').classList.remove('hidden');
-}
-function apMainSet(on){
-  localStorage.setItem('apMain', on ? '1' : '0');
-  cmd('/ap?on=' + (on ? 1 : 0));
-  document.getElementById('apMainStat').textContent = 'Команда отправлена: AP ' + (on ? 'вкл' : 'выкл');
-}
+
+
 document.getElementById('connPill').addEventListener('click', openConnDlg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
+// ================= НАСТРОЙКИ ПО BLE =================
+var cfgAuthOk=false, cfgCur='run', cfgData={}, cfgRssi=[], cfgPkeDel=[], cfgPendAct=[];
+
+function bleSendRaw(u){
+  if (!bleOn || !bleWr) return;
+  var d = new TextEncoder().encode(u + '\n');
+  if (d.length > 512) d = d.subarray(0, 512);
+  bleWr.writeValue(d).catch(function(){});
+}
+
+function cfgOpen(){
+  if (!bleOn){ alert('Сначала подключитесь к плате по BLE'); return; }
+  document.getElementById('cfgOverlay').classList.remove('hidden');
+  if (cfgAuthOk){
+    document.getElementById('cfgAuthBox').classList.remove('on');
+    document.getElementById('cfgMainBox').classList.add('on');
+    cfgGo(cfgCur);
+  } else {
+    document.getElementById('cfgAuthBox').classList.add('on');
+    document.getElementById('cfgMainBox').classList.remove('on');
+    document.getElementById('cfgMsg').textContent='';
+  }
+}
+function cfgHide(){ document.getElementById('cfgOverlay').classList.add('hidden'); }
+function cfgLogin(){
+  document.getElementById('cfgMsg').textContent='Проверяем…';
+  bleSendRaw('#CFG|auth|' + encodeURIComponent(document.getElementById('cfgPass').value || ''));
+}
+function cfgMsg2(s){ document.getElementById('cfgMsg2').textContent=s; }
+
+function cfgAuthUi(ok){
+  var ab=document.getElementById('cfgAuthBox'), mb=document.getElementById('cfgMainBox');
+  if(ok){
+    cfgAuthOk=true;
+    ab.classList.remove('on'); mb.classList.add('on');
+    cfgGo('run');
+  } else {
+    cfgAuthOk=false;
+    ab.classList.add('on'); mb.classList.remove('on');
+    document.getElementById('cfgMsg').textContent='Неверный пароль или сессия истекла';
+  }
+}
+
+var CFGT=[['run','Запуск'],['heat','Подогрев'],['new','Свет и сервис'],['sig','Сигнализация'],['pke','Бесключевой']];
+function cfgGo(p){
+  cfgCur=p; cfgMsg2('');
+  bleSendRaw('#CFG|get|'+p);
+  if(p==='pke') bleSendRaw('#CFG|get|rssi');
+}
+
+function cfgHandle(line){
+  var p1=line.indexOf('|',5); if(p1<0) return;
+  var p2=line.indexOf('|',p1+1); if(p2<0) return;
+  var page=line.substring(5,p1), body=line.substring(p2+1);
+  var o; try{ o=JSON.parse(body); }catch(e){ return; }
+  if(page==='auth'){ cfgAuthUi(!!o.auth); return; }
+  if(page==='set'){
+    if(!o.auth){ cfgAuthUi(false); return; }
+    if(o.ok){
+      cfgMsg2('Сохранено');
+      cfgPkeDel=[]; cfgPendAct=[];
+      bleSendRaw('#CFG|get|'+cfgCur);
+      if(cfgCur==='pke') bleSendRaw('#CFG|get|rssi');
+    } else cfgMsg2('Не принято — проверьте пределы');
+    return;
+  }
+  if(page==='rssi'){ cfgRssi=o.r||[]; cfgRssiUi(); return; }
+  if(o.auth===0 && !('users' in o) && !('starter' in o)){ cfgAuthUi(false); return; }
+  cfgData[page]=o; cfgRender();
+}
+
+// ---- спецификация страниц (GET-ключ -> SET-имя, если отличатся) ----
+var ACTN=['ничего','магнитола','зажигание','автозапуск','всё выкл','выкл зажигание','багажник','заж.+стартер'];
+var FLASH=['0','1','2','3'];
+var COND=['всегда','магнитола вкл.','прогрев','генератор','всё выкл.'];
+function F(k,l,mn,mx,st,sel,alias){return{k:k,l:l,mn:mn,mx:mx,st:st,sel:sel||null,alias:alias||null}}
+var CFGF={
+ run:[
+  F('starter','Стартер, с',0.1,15,0.1),
+  F('crank','Пауза зажигание→стартер, с',0.1,30,0.1),
+  F('attempts','Попытки запуска',1,5,1),
+  F('autoRun','Длительность прогрева, мин',1,240,1),
+  F('radioDelay','Магнитола после выкл., с',0.1,600,0.5),
+  F('alarmWin','Окно сигнализации, с',1,3600,1),
+  F('longP','Длинное нажатие, с',0.5,15,0.5),
+  F('vLongP','Очень длинное нажатие, с',1,30,0.5),
+  F('wHoldAct','Удержание большой кнопки',0,7,1,ACTN),
+  F('wHoldMs','Порог удержания, мс',300,5000,100),
+  F('brkShort','Тормоз+кнопка: короткое',0,7,1,ACTN),
+  F('brkLong','Тормоз+кнопка: длинное',0,7,1,ACTN),
+  F('brkHold','Порог длинного с тормозом, мс',100,3000,100),
+  F('exitPulse','Импульс кнопки «выход», с',0.1,10,0.1),
+  F('blinkPulse','Импульс мигания, с',0.05,5,0.05),
+  F('prOn','Аварийка при прогреве: горит, мс',50,5000,50),
+  F('prOff','Аварийка при прогреве: пауза, мс',50,5000,50)],
+ heat:[
+  F('seatTime','Сиденья: таймаут, мин',1,240,1),
+  F('steerTime','Руль: таймаут, мин',1,240,1),
+  F('sLow','Сиденья: порог 1 ступени, %',1,100,1),
+  F('sMid','Сиденья: порог 2 ступени, %',1,100,1),
+  F('sHigh','Сиденья: порог 3 ступени, %',1,100,1),
+  F('stLow','Руль: порог 1 ступени, %',1,100,1,null,'stlow'),
+  F('stMid','Руль: порог 2 ступени, %',1,100,1,null,'stmid'),
+  F('stHigh','Руль: порог 3 ступени, %',1,100,1,null,'sthigh')],
+ new:[
+  F('blOn','Поворотники: горит, мс',50,2000,10),
+  F('blOff','Поворотники: пауза, мс',50,2000,10),
+  F('hornT','Гудок: автосброс, мс',100,60000,100),
+  F('flashMs','Короткий поворотник: расширение, мс',100,10000,100),
+  F('turnThr','Короткий импульс: порог, мс',100,5000,100),
+  F('wmWhile','Ручной омыватель: пока сигнал','cb'),
+  F('wmBeam','Ручной: только с ближним','cb'),
+  F('wmMs','Ручной: длительность, мс',100,10000,100),
+  F('waBeam','Авто: только с ближним','cb'),
+  F('waHold','Авто: порог удержания, мс',100,10000,100),
+  F('waMs','Авто: длительность, мс',100,10000,100)],
+ sig:[
+  F('alTrunk','Вспышки при багажнике',0,3,1,FLASH),
+  F('alOpen','Вспышки при открытии',0,3,1,FLASH),
+  F('alClose','Вспышки при закрытии',0,3,1,FLASH),
+  F('os1','Вспышки при открытии: веб','cb'),
+  F('os2','Вспышки при открытии: бесключевой','cb'),
+  F('os3','Вспышки при открытии: пульт','cb'),
+  F('cs1','Вспышки при закрытии: веб','cb'),
+  F('cs2','Вспышки при закрытии: бесключевой','cb'),
+  F('cs3','Вспышки при закрытии: пульт','cb'),
+  F('confOn','Вспышка: горит, мс',50,2000,50),
+  F('confPause','Вспышка: пауза, мс',50,2000,50),
+  F('chOpen','Пик при открытии, раз',0,3,1,FLASH),
+  F('chClose','Пик при закрытии, раз',0,3,1,FLASH),
+  F('co1','Пик при открытии: веб','cb'),
+  F('co2','Пик при открытии: бесключевой','cb'),
+  F('co3','Пик при открытии: пульт','cb'),
+  F('cc1','Пик при закрытии: веб','cb'),
+  F('cc2','Пик при закрытии: бесключевой','cb'),
+  F('cc3','Пик при закрытии: пульт','cb'),
+  F('chPulse','Пик: длительность, мс',20,1000,10),
+  F('silentMs','Молчаливое: порог удержания, мс',500,10000,100),
+  F('silentHzd','Молчаливое: мигать аварийкой','cb'),
+  F('cfUSec','Подсветка при открытии, с',0,300,5),
+  F('cu1','Подсветка при открытии: веб','cb'),
+  F('cu2','Подсветка при открытии: бесключевой','cb'),
+  F('cu3','Подсветка при открытии: пульт','cb'),
+  F('cfLSec','Подсветка при закрытии, с',0,300,5),
+  F('cl1','Подсветка при закрытии: веб','cb'),
+  F('cl2','Подсветка при закрытии: бесключевой','cb'),
+  F('cl3','Подсветка при закрытии: пульт','cb'),
+  F('winMode','Стёкла: питание от',0,4,1,['выкл','зажигание','магнитола','бесключевой','всегда']),
+  F('winSrc1','Стёкла: веб','cb'),
+  F('winSrc2','Стёкла: бесключевой','cb'),
+  F('winSrc3','Стёкла: пульт','cb'),
+  F('aw1','Окно запуска по уровню: веб','cb'),
+  F('aw2','Окно запуска по уровню: бесключевой','cb'),
+  F('aw3','Окно запуска по уровню: пульт','cb'),
+  F('aw4','Окно запуска по уровню: физический','cb')]
+};
+
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function selopt(arr,cur){
+  var h='',c=String(cur==null?0:cur);
+  for(var i=0;i<arr.length;i++)h+='<option value="'+i+'"'+(String(i)===c?' selected':'')+'>'+arr[i]+'</option>';
+  return h;
+}
+function rssiBar(r){
+  if(r===undefined||r===null||r<=-128) return '—';
+  var w=Math.round(Math.max(4,Math.min(100,(r+112)/80*100)));
+  var c=r>-65?'rssi-ok':(r>-80?'rssi-mid':'rssi-bad');
+  return '<span class="rssibar"><i class="'+c+'" style="width:'+w+'%"></i></span> '+r+' дБм';
+}
+
+function cfgRender(){
+  var p=cfgCur,b=document.getElementById('cfgBody');
+  var th='<div class="cfgtabs">';
+  for(var t=0;t<CFGT.length;t++)
+    th+='<button onclick="cfgGo(\''+CFGT[t][0]+'\')"'+(CFGT[t][0]===p?' class="on"':'')+'>'+CFGT[t][1]+'</button>';
+  th+='</div>';
+  if(p==='pke'){ b.innerHTML=th+renderPke(); cfgRssiUi(); return; }
+  var fs=CFGF[p]||[],d=cfgData[p]||{},h=th;
+  for(var i=0;i<fs.length;i++){
+    var f=fs[i];
+    if(f.sel){
+      var cur=String(d[f.k]!=null?d[f.k]:0);
+      h+='<div class="crow"><label>'+f.l+'</label><select id="cf_'+f.k+'">'+selopt(f.sel,cur)+'</select></div>';
+    } else if(f.mn==='cb'){
+      h+='<div class="crow"><label>'+f.l+'</label><input type="checkbox" id="cf_'+f.k+'"'+(d[f.k]?' checked':'')+'></div>';
+    } else {
+      h+='<div class="crow"><label>'+f.l+'</label><input type="number" id="cf_'+f.k+'" value="'+esc(d[f.k])+'" min="'+f.mn+'" max="'+f.mx+'" step="'+f.st+'"></div>';
+    }
+  }
+  b.innerHTML=h;
+}
+
+function renderPke(){
+  var d=cfgData.pke||{},h='';
+  h+='<div class="pkecard"><div class="pkerow"><b>Бесключевой доступ</b><input type="checkbox" id="pk_en"'+(d.en?' checked':'')+'></div>';
+  h+='<div class="pkerow"><span>«Ушёл» из зоны через, с</span><input type="number" class="pknum" id="pk_goneS" value="'+(d.goneS!=null?d.goneS:10)+'" min="1" max="60"></div>';
+  h+='<div class="pkerow"><span>Потеря связи через, с</span><input type="number" class="pknum" id="pk_lostS" value="'+(d.lostS!=null?d.lostS:10)+'" min="1" max="60"></div>';
+  h+='<div class="pkerow"><span>Пауза между открытиями, с</span><input type="number" class="pknum" id="pk_pauseS" value="'+(d.pauseS!=null?d.pauseS:5)+'" min="5" max="300"></div>';
+  h+='</div>';
+  var us=d.users||[];
+  for(var i=0;i<us.length;i++){
+    var u=us[i],s='pk_u'+u.sl;
+    h+='<div class="pkecard" id="pc_'+u.sl+'"><div class="pt"><b>'+esc(u.name)+'</b><small>'+esc(u.mac)+'</small></div>';
+    h+='<div class="pkerow"><span>Имя</span><input type="text" class="pkname" id="'+s+'Name" value="'+esc(u.name)+'"></div>';
+    h+='<div class="pkerow"><span>Включён</span><input type="checkbox" id="'+s+'En"'+(u.en?' checked':'')+'></div>';
+    h+='<div class="pkerow"><span>Владелец (только один)</span><input type="checkbox" id="'+s+'Ow"'+(u.ow?' checked':'')+' onchange="pkeSolo('+u.sl+')"></div>';
+    h+='<div class="pkerow"><span>Открытие: уровень</span><input type="number" class="pknum" id="'+s+'Ro" value="'+u.ro+'" min="-120" max="-10"></div>';
+    h+='<div class="pkerow"><span>Закрытие: уровень</span><input type="number" class="pknum" id="'+s+'Rc" value="'+u.rc+'" min="-120" max="-10"></div>';
+    h+='<div class="pkerow"><span>Запуск: уровень (0 = выкл.)</span><input type="number" class="pknum" id="'+s+'Rs" value="'+u.rs+'" min="-120" max="-10"></div>';
+    h+='<div class="pkerow"><span>Окно запуска, с</span><input type="number" class="pknum" id="'+s+'Sp" value="'+u.sp+'" min="0" max="300"></div>';
+    h+='<div class="pkerow"><span>Задержка запуска, с</span><input type="number" class="pknum" id="'+s+'Sh" value="'+u.sh+'" min="0" max="10"></div>';
+    h+='<div class="pkerow"><span>Пауза повторного открытия, с</span><input type="number" class="pknum" id="'+s+'Op" value="'+u.op+'" min="0" max="120"></div>';
+    h+='<div class="pkerow"><span>Открывать при</span><select id="'+s+'Co">'+selopt(COND,u.co)+'</select></div>';
+    h+='<div class="pkerow"><span>Закрывать при</span><select id="'+s+'Cc">'+selopt(COND,u.cc)+'</select></div>';
+    h+='<div class="cfgbtns" style="justify-content:flex-start"><button class="delbtn" onclick="pkeDel('+u.sl+')">Удалить</button></div></div>';
+  }
+  var pd=d.pends||[];
+  if(pd.length){
+    h+='<div class="pends"><b>Заявки на добавление</b>';
+    for(var k=0;k<pd.length;k++){
+      h+='<div class="pkecard"><div class="pt"><b>Телефон</b><small>'+esc(pd[k].mac)+'</small></div>';
+      h+='<div class="pkerow"><span>Имя (необязательно)</span><input type="text" class="pkname" id="pn_'+k+'"></div>';
+      h+='<div class="pkerow"><span>Решение</span><select id="pd_'+k+'" onchange="cfgPendAct['+k+']=1"><option value="">—</option><option value="1">Разрешить</option><option value="0">Отклонить</option></select></div></div>';
+    }
+    h+='</div>';
+  }
+  h+='<div class="pkecard"><b>Уровни сигнала</b>';
+  if(!cfgRssi.length) h+='<div class="pkerow"><span>ждём данные…</span><span></span></div>';
+  for(var j=0;j<cfgRssi.length;j++){
+    var nm='слот '+j;
+    for(var q2=0;q2<us.length;q2++) if(us[q2].sl===j) nm=us[q2].name||nm;
+    h+='<div class="pkerow"><span>'+esc(nm)+'</span><span id="rl_'+j+'">'+rssiBar(cfgRssi[j])+'</span></div>';
+  }
+  h+='</div>';
+  return h;
+}
+
+function cfgRssiUi(){
+  var us=(cfgData.pke&&cfgData.pke.users)||[];
+  for(var j=0;j<cfgRssi.length;j++){
+    var e=document.getElementById('rl_'+j);
+    if(e) e.innerHTML=rssiBar(cfgRssi[j]);
+  }
+}
+function pkeSolo(sl){
+  var us=(cfgData.pke&&cfgData.pke.users)||[];
+  for(var i=0;i<us.length;i++){
+    var el=document.getElementById('pk_u'+us[i].sl+'Ow');
+    if(el&&us[i].sl!==sl) el.checked=false;
+  }
+}
+function pkeDel(sl){
+  if(cfgPkeDel.indexOf(sl)<0) cfgPkeDel.push(sl);
+  var el=document.getElementById('pc_'+sl); if(el) el.remove();
+}
+
+// ---- сборка ----
+function chk(id){var el=document.getElementById(id);return !!(el&&el.checked);}
+function val(id){var el=document.getElementById(id);return el?el.value:'';}
+function collectForm(p){
+  var fs=CFGF[p]||[],q='';
+  for(var i=0;i<fs.length;i++){
+    var f=fs[i],el=document.getElementById('cf_'+f.k);
+    if(!el)continue;
+    var k=f.alias||f.k;
+    var v=(f.mn==='cb')?(el.checked?'1':'0'):el.value;
+    q+=(q?'&':'')+k+'='+encodeURIComponent(v);
+  }
+  if(p==='sig') q+=(q?'&':'')+'awSet=1';
+  return q;
+}
+function collectPke(){
+  var d=cfgData.pke||{},q='';
+  q+='en='+(chk('pk_en')?'1':'0')
+    +'&goneS='+encodeURIComponent(val('pk_goneS'))
+    +'&lostS='+encodeURIComponent(val('pk_lostS'))
+    +'&pauseS='+encodeURIComponent(val('pk_pauseS'));
+  var us=d.users||[];
+  for(var i=0;i<us.length;i++){
+    if(cfgPkeDel.indexOf(us[i].sl)>=0) continue;
+    var s='pk_u'+us[i].sl;
+    q+='&u'+us[i].sl+'=1'
+      +'&u'+us[i].sl+'En='+(chk(s+'En')?'1':'0')
+      +'&u'+us[i].sl+'Name='+encodeURIComponent(val(s+'Name'))
+      +(chk(s+'Ow')?'&u'+us[i].sl+'Ow=1':'')
+      +'&u'+us[i].sl+'Ro='+encodeURIComponent(val(s+'Ro'))
+      +'&u'+us[i].sl+'Rc='+encodeURIComponent(val(s+'Rc'))
+      +'&u'+us[i].sl+'Rs='+encodeURIComponent(val(s+'Rs'))
+      +'&u'+us[i].sl+'Sp='+encodeURIComponent(val(s+'Sp'))
+      +'&u'+us[i].sl+'Sh='+encodeURIComponent(val(s+'Sh'))
+      +'&u'+us[i].sl+'Op='+encodeURIComponent(val(s+'Op'))
+      +'&u'+us[i].sl+'Co='+encodeURIComponent(val(s+'Co'))
+      +'&u'+us[i].sl+'Cc='+encodeURIComponent(val(s+'Cc'));
+  }
+  for(var j=0;j<cfgPkeDel.length;j++) q+='&del'+cfgPkeDel[j]+'=1';
+  var pd=d.pends||[];
+  for(var k=0;k<pd.length;k++){
+    if(!cfgPendAct[k]) continue;
+    var sel=document.getElementById('pd_'+k);
+    if(!sel||sel.value==='') continue;
+    q+='&pAct'+k+'='+sel.value+'&pName'+k+'='+encodeURIComponent(val('pn_'+k));
+  }
+  return q;
+}
+function cfgSave(){
+  if(!cfgAuthOk){ cfgAuthUi(false); return; }
+  var q=(cfgCur==='pke')?collectPke():collectForm(cfgCur);
+  if(!q){ cfgMsg2('Нет изменений'); return; }
+  cfgMsg2('Отправляем…');
+  bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
+}
+
 </script>
 <script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
 </script>
+<div class="overlay hidden" id="cfgOverlay">
+  <div class="modal cfgmodal">
+    <div class="m-title">Настройки платы</div>
+    <div class="cfgbox" id="cfgAuthBox">
+      <label>Пароль настроек</label>
+      <input id="cfgPass" type="password" autocomplete="off">
+      <div class="cfgmsg" id="cfgMsg"></div>
+      <div class="cfgbtns">
+        <button class="m-ok" onclick="cfgLogin()">Войти</button>
+        <button class="m-off" onclick="cfgHide()">Закрыть</button>
+      </div>
+    </div>
+    <div class="cfgbox" id="cfgMainBox">
+      <div class="cfgtabs" id="cfgTabs"></div>
+      <div id="cfgBody"></div>
+      <div class="cfgbtns">
+        <button class="m-ok" onclick="cfgSave()">Сохранить</button>
+        <button class="m-off" onclick="cfgHide()">Закрыть</button>
+      </div>
+      <div class="cfgmsg" id="cfgMsg2"></div>
+    </div>
+  </div>
+</div>
 </body>
 </html>
