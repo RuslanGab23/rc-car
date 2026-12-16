@@ -127,6 +127,20 @@ input[type=range].heat::-moz-range-thumb{
 .c-bconn{background:#66bb6a;color:#0b2410}
 .c-ble{background:#2196F3;color:#fff}
 .c-set{background:#8f7a12;color:#ffe28a}
+<div class="overlay hidden" id="bleOverlay">
+  <div class="modal">
+    <div class="m-title">BLE · Настройки</div>
+    <div class="swrow">
+      <div><b>AP основной платы</b>
+        <small>точка доступа «ESP-CAR» для OTA и веб-настроек (включается на 10 минут)</small></div>
+      <input type="checkbox" id="apMainTgl" onchange="apMainSet(this.checked)">
+    </div>
+    <div class="topics" id="apMainStat"></div>
+    <div class="m-btns" style="margin-top:14px">
+      <button class="m-off" onclick="document.getElementById('bleOverlay').classList.add('hidden')">Закрыть</button>
+    </div>
+  </div>
+</div>
 #appOverlay{z-index:40}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
@@ -135,6 +149,13 @@ input[type=range].heat::-moz-range-thumb{
   user-select:text;-webkit-user-select:text}
 #appOverlay input:focus{border-color:var(--blue)}
 #appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
+#bleOverlay{z-index:40}
+#bleOverlay .modal{min-width:280px;max-width:330px;text-align:left}
+#bleOverlay .swrow{display:flex;justify-content:space-between;align-items:center;
+  padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin:6px 0}
+#bleOverlay .swrow small{display:block;color:#808098;margin-top:4px}
+#bleOverlay input[type=checkbox]{width:20px;height:20px;accent-color:#26c6da}
+#bleOverlay .topics{color:#808098;font-size:.8em;margin-top:10px}
 /* --- настройки по BLE --- */
 #cfgOverlay .modal{min-width:300px;max-width:380px;text-align:left}
 .cfgbox{display:none}.cfgbox.on{display:block}
@@ -356,6 +377,11 @@ input[type=range].heat::-moz-range-thumb{
       <div><b>BLE</b><small id="stBle">не подключён</small></div>
       <div class="rbtns">
         <button class="c-set" onclick="cfgOpen()">Настройки</button>
+        <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
+      </div>
+      <div class="rbtns">
+        <button class="c-set" onclick="cfgOpen()">AP платы</button>
+        <button class="c-set" onclick="openBleCfg()">AP</button>
         <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
       </div>
     </div>
@@ -921,6 +947,17 @@ setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // пер
 
 /* --- настройки BLE: точка доступа основной платы --- */
 
+function openBleCfg(){
+  document.getElementById('apMainTgl').checked = localStorage.getItem('apMain') === '1';
+  document.getElementById('apMainStat').textContent = '';
+  document.getElementById('bleOverlay').classList.remove('hidden');
+}
+function apMainSet(on){
+  localStorage.setItem('apMain', on ? '1' : '0');
+  cmd('/ap?on=' + (on ? 1 : 0));
+  document.getElementById('apMainStat').textContent =
+    'Команда отправлена: AP ' + (on ? 'вкл (10 минут)' : 'выкл');
+}
 
 document.getElementById('connPill').addEventListener('click', openConnDlg);
 if (cfg.user) connectMqtt();   // автоподключение при открытии
