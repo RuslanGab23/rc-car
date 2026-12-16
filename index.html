@@ -829,11 +829,17 @@ function bleAttach(d){
     });
   });
 }
-function bleAuto(){   // автопереподключение к уже разрешённому устройству
+function bleAuto(){   // тихое переподключение к уже разрешённому устройству
   if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
   navigator.bluetooth.getDevices().then(function(ds){
-    for (var i = 0; i < ds.length; i++)
-      if (bleDev && ds[i].id === bleDev.id){ bleAttach(bleDev).catch(function(){}); return; }
+    if (!ds.length) return;
+    var d = null;
+    if (bleDev) for (var i = 0; i < ds.length; i++) if (ds[i].id === bleDev.id) d = ds[i];
+    if (!d) for (var i = 0; i < ds.length; i++) if ((ds[i].name || '') === 'CarKey') d = ds[i];
+    if (!d) d = ds[0];
+    try { d.gatt.disconnect(); } catch(e){}   // гасим залипший GATT-объект
+    bleDev = d;
+    bleAttach(d).catch(function(){});
   }).catch(function(){});
 }
 function bleConnect(){
@@ -841,7 +847,17 @@ function bleConnect(){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
-  document.getElementById('stBle').textContent = 'ищу устройства…';
+  if (bleWant && !bleOn && navigator.bluetooth.getDevices){
+    document.getElementById('stBle').textContent = 'переподключение…';
+    bleAuto();
+    setTimeout(function(){
+      if (!bleOn){ document.getElementById('stBle').textContent = 'ищу устройства…'; askDevice(); }
+    }, 4000);
+    return;
+  }
+  askDevice();
+}
+function askDevice(){
   navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[BLE_SVC] })
     .then(function(d){ bleWant = true; return bleAttach(d); })
     .catch(function(e){
@@ -866,7 +882,6 @@ function bleUi(){
 function bleRestore(){
   if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
   navigator.bluetooth.getDevices().then(function(ds){
-    if (localStorage.getItem('bleWant') !== '1') return;
     if (!ds.length) return;
     var d = null;
     for (var i = 0; i < ds.length; i++) if ((ds[i].name || '') === 'CarKey'){ d = ds[i]; break; }
@@ -876,7 +891,14 @@ function bleRestore(){
 }
 bleRestore();
 setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // периодические попытки, пока машины нет в зоне
-
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && bleWant && !bleOn) bleAuto();
+});
+if (navigator.bluetooth && navigator.bluetooth.addEventListener){
+  try { navigator.bluetooth.addEventListener('availabilitychanged', function(){
+    if (bleWant && !bleOn) bleAuto();
+  }); } catch(e){}
+}
 /* --- настройки BLE: точка доступа основной платы --- */
 function openBleCfg(){
   document.getElementById('apMainTgl').checked = localStorage.getItem('apMain') === '1';
