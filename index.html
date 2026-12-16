@@ -127,20 +127,8 @@ input[type=range].heat::-moz-range-thumb{
 .c-bconn{background:#66bb6a;color:#0b2410}
 .c-ble{background:#2196F3;color:#fff}
 .c-set{background:#8f7a12;color:#ffe28a}
-<div class="overlay hidden" id="bleOverlay">
-  <div class="modal">
-    <div class="m-title">BLE · Настройки</div>
-    <div class="swrow">
-      <div><b>AP основной платы</b>
-        <small>точка доступа «ESP-CAR» для OTA и веб-настроек (включается на 10 минут)</small></div>
-      <input type="checkbox" id="apMainTgl" onchange="apMainSet(this.checked)">
-    </div>
-    <div class="topics" id="apMainStat"></div>
-    <div class="m-btns" style="margin-top:14px">
-      <button class="m-off" onclick="document.getElementById('bleOverlay').classList.add('hidden')">Закрыть</button>
-    </div>
-  </div>
-</div>
+.c-ap{background:#c62828;color:#fff}
+.c-ap.on{background:#4CAF50;color:#0b2410}
 #appOverlay{z-index:40}
 #appOverlay .modal{min-width:280px;max-width:330px;text-align:left}
 #appOverlay label{display:block;margin:10px 0 4px;font-size:.9em;color:#a0a0c0}
@@ -149,13 +137,7 @@ input[type=range].heat::-moz-range-thumb{
   user-select:text;-webkit-user-select:text}
 #appOverlay input:focus{border-color:var(--blue)}
 #appOverlay .topics{color:#808098;font-size:.8em;margin-top:10px;word-break:break-all}
-#bleOverlay{z-index:40}
-#bleOverlay .modal{min-width:280px;max-width:330px;text-align:left}
-#bleOverlay .swrow{display:flex;justify-content:space-between;align-items:center;
-  padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin:6px 0}
-#bleOverlay .swrow small{display:block;color:#808098;margin-top:4px}
-#bleOverlay input[type=checkbox]{width:20px;height:20px;accent-color:#26c6da}
-#bleOverlay .topics{color:#808098;font-size:.8em;margin-top:10px}
+#cfgOverlay{z-index:40}
 /* --- настройки по BLE --- */
 #cfgOverlay .modal{min-width:300px;max-width:380px;text-align:left}
 .cfgbox{display:none}.cfgbox.on{display:block}
@@ -363,25 +345,25 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
+
+  </div>
+</div>
+
 <div class="overlay hidden" id="connOverlay">
   <div class="modal">
     <div class="m-title">Подключение</div>
-     <div class="row" id="rowBroker">
+    <div class="row" id="rowBroker">
       <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
       <div class="rbtns">
         <button class="c-set" onclick="openAppCfg()">Настройки</button>
         <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
       </div>
     </div>
-   <div class="row" id="rowBle">
+    <div class="row" id="rowBle">
       <div><b>BLE</b><small id="stBle">не подключён</small></div>
       <div class="rbtns">
         <button class="c-set" onclick="cfgOpen()">Настройки</button>
-        <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
-      </div>
-      <div class="rbtns">
-        <button class="c-set" onclick="cfgOpen()">AP платы</button>
-        <button class="c-set" onclick="openBleCfg()">AP</button>
+        <button class="c-ap" id="btnAp" onclick="apToggle()">AP</button>
         <button class="c-ble" id="btnBle" onclick="bleOn ? bleDisconnect() : bleConnect()">Подключить</button>
       </div>
     </div>
@@ -390,6 +372,32 @@ input[type=range].heat::-moz-range-thumb{
     </div>
   </div>
 </div>
+
+
+<div class="overlay hidden" id="cfgOverlay">
+  <div class="modal cfgmodal">
+    <div class="m-title">Настройки платы</div>
+    <div class="cfgbox" id="cfgAuthBox">
+      <label>Пароль настроек</label>
+      <input id="cfgPass" type="password" autocomplete="off">
+      <div class="cfgmsg" id="cfgMsg"></div>
+      <div class="cfgbtns">
+        <button class="m-ok" onclick="cfgLogin()">Войти</button>
+        <button class="m-off" onclick="cfgHide()">Закрыть</button>
+      </div>
+    </div>
+    <div class="cfgbox" id="cfgMainBox">
+      <div class="cfgtabs" id="cfgTabs"></div>
+      <div id="cfgBody"></div>
+      <div class="cfgbtns">
+        <button class="m-ok" onclick="cfgSave()">Сохранить</button>
+        <button class="m-off" onclick="cfgHide()">Закрыть</button>
+      </div>
+      <div class="cfgmsg" id="cfgMsg2"></div>
+    </div>
+  </div>
+</div>
+
 
 <script>
 var lightMask = 0;
@@ -421,9 +429,9 @@ function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
 function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
 function mqttSend(u){ if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1)); }
 function rawSend(u){
-  if (direct) fetch(BASE + u);
-  else if (cloudUp) mqttSend(u);
+  if (direct) fetch(BASE + u).catch(function(){ setDirect(false); if (bleOn) bleSend(u); });
   else if (bleOn) bleSend(u);
+  else if (cloudUp) mqttSend(u);
 }
 function updatePill(){
   var p = document.getElementById('connPill');
@@ -476,11 +484,16 @@ function cmd(u){
         document.getElementById('ack').textContent = err ? t : '';
         refresh();
       })
-      .catch(function(){ document.getElementById('ack').textContent = 'Ошибка сети'; });
-  } else if (cloudUp && boardAlive()){
-    mqttSend(u);
+      .catch(function(){
+        setDirect(false);
+        if (bleOn) bleSend(u);
+        else if (cloudUp) mqttSend(u);
+        else document.getElementById('ack').textContent = 'Ошибка сети';
+      });
   } else if (bleOn){
     bleSend(u);
+  } else if (cloudUp && boardAlive()){
+    mqttSend(u);
   } else if (cloudUp){
     mqttSend(u);
   } else {
@@ -530,26 +543,6 @@ function setLight(ch){
 function defrost(n){
   cmd('/defrost?n=' + n);   // чистый импульс; подсветку рисует refresh() по реальным входам
 }
-/* --- обнаружение прямой связи --- */
-function probeDirect(){
-  var ctrl = ('AbortController' in window) ? new AbortController() : null;
-  var opts = {cache:'no-store'};
-  if (ctrl){
-    opts.signal = ctrl.signal;
-    setTimeout(function(){ ctrl.abort(); }, 1500);
-  }
-  fetch(BASE + '/status', opts)
-    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
-    .catch(function(){ setDirect(false); });
-}
-function setDirect(v){
-  if (v === direct) return;
-  direct = v;
-  updatePill();
-  if (v) refresh();
-}
-setInterval(probeDirect, 7000);
-probeDirect();
 
 var bigbtn = document.getElementById('bigbtn');
 var pressTimer = null, longFired = false;
@@ -612,6 +605,7 @@ function closeExtend(){
 }
 function doExtend(min){
   if (!direct){
+    if (bleOn){ bleSend('/extend?min=' + min); closeExtend(); return; }
     if (cloudUp){ mqttSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
     document.getElementById('ack').textContent = 'Нет связи';
     closeExtend();
@@ -657,6 +651,7 @@ function applyState(d){
       dfrF = !!d.dfrF;
       dfrR = !!d.dfrR;
       steerStat = d.steerStat || 0;
+      if ('ap' in d) apUi(d.ap);
       holdMs = d.holdMs || 1000;
 
       var cls = 'bigbtn';
@@ -727,8 +722,25 @@ function refresh(){
 setInterval(refresh, 1000);
 refresh();
 /* --- обнаружение прямой связи --- */
-
-
+function probeDirect(){
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var opts = {cache:'no-store'};
+  if (ctrl){
+    opts.signal = ctrl.signal;
+    setTimeout(function(){ ctrl.abort(); }, 1500);
+  }
+  fetch(BASE + '/status', opts)
+    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
+    .catch(function(){ setDirect(false); });
+}
+function setDirect(v){
+  if (v === direct) return;
+  direct = v;
+  updatePill();
+  if (v) refresh();
+}
+setInterval(probeDirect, 3000);
+probeDirect();
 
 /* --- MQTT --- */
 function connectMqtt(){
@@ -775,7 +787,6 @@ function connectMqtt(){
   }
 }
 
-
 /* --- окно настроек приложения --- */
 function openAppCfg(){
   document.getElementById('apServer').value = cfg.server || '';
@@ -794,6 +805,17 @@ function saveAppCfg(){
   document.getElementById('appOverlay').classList.add('hidden');
   connectMqtt();
 }
+/* --- окно подключения --- */
+function openConnDlg(){
+  bleUi(); connUi();
+  document.getElementById('connOverlay').classList.remove('hidden');
+}
+function connUi(){
+  var on = cloudUp;
+  document.getElementById('rowBroker').classList.toggle('on', on);
+  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
+  document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
+}
 function toggleBroker(){
   if (cloudUp && mqttC){
     mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); connUi();
@@ -802,19 +824,6 @@ function toggleBroker(){
     document.getElementById('connOverlay').classList.add('hidden');  // коннект идёт в фоне
   }
 }
-
-
-/* --- окно подключения --- */
-function openConnDlg(){
-  bleUi(); connUi();
-  document.getElementById('connOverlay').classList.remove('hidden');
-}
-function connUi(){
-  var on = cloudUp;
-  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
-  document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
-}
-
 /* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
 var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     BLE_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e',   // запись: команды
@@ -822,12 +831,6 @@ var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
 function bleSend(u){
   if (!bleOn || !bleWr) return;
   var d = new TextEncoder().encode(u.substring(1) + '\n');
-  if (d.length > 512) d = d.subarray(0, 512);
-  bleWr.writeValue(d).catch(function(){});
-}
-function bleSendRaw(u){
-  if (!bleOn || !bleWr) return;
-  var d = new TextEncoder().encode(u + '\n');
   if (d.length > 512) d = d.subarray(0, 512);
   bleWr.writeValue(d).catch(function(){});
 }
@@ -892,12 +895,14 @@ function bleConnect(){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
-  if (bleWant && !bleOn && navigator.bluetooth.getDevices){
+  if (!bleOn && navigator.bluetooth.getDevices){
     document.getElementById('stBle').textContent = 'переподключение…';
-    bleAuto();
-    setTimeout(function(){
-      if (!bleOn){ document.getElementById('stBle').textContent = 'ищу устройства…'; askDevice(); }
-    }, 4000);
+    navigator.bluetooth.getDevices().then(function(ds){
+      if (ds.length){
+        bleWant = true; localStorage.setItem('bleWant','1');
+        bleAttach(ds[0]).catch(function(){ askDevice(); });
+      } else askDevice();
+    }).catch(function(){ askDevice(); });
     return;
   }
   askDevice();
@@ -912,12 +917,11 @@ function askDevice(){
 }
 function bleDisconnect(){
   localStorage.removeItem('bleWant');
-  bleWant = false;
-  if (bleDev){
-    try { bleDev.gatt.disconnect(); } catch(e){}
-    try { if (bleDev.forget) bleDev.forget(); } catch(e){}
-    bleDev = null;
-  }
+  bleWant = false; bleOn = false;
+  try { if (bleC) bleC.disconnect(); } catch(e){}
+  if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
+  bleC = null; bleWr = null;
+  updatePill(); bleUi();
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
@@ -945,22 +949,20 @@ if (navigator.bluetooth && navigator.bluetooth.addEventListener){
 }
 setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 10000);   // периодические попытки, пока машины нет в зоне
 
-/* --- настройки BLE: точка доступа основной платы --- */
-
-function openBleCfg(){
-  document.getElementById('apMainTgl').checked = localStorage.getItem('apMain') === '1';
-  document.getElementById('apMainStat').textContent = '';
-  document.getElementById('bleOverlay').classList.remove('hidden');
+/* --- AP основной платы: кнопка-тумблер --- */
+var apMainOn = false;          // стартуем красной: по умолчанию считаем AP выключенной
+function apUi(on){
+  apMainOn = !!on;
+  var b = document.getElementById('btnAp');
+  if (b) b.classList.toggle('on', apMainOn);
 }
-function apMainSet(on){
-  localStorage.setItem('apMain', on ? '1' : '0');
-  cmd('/ap?on=' + (on ? 1 : 0));
-  document.getElementById('apMainStat').textContent =
-    'Команда отправлена: AP ' + (on ? 'вкл (10 минут)' : 'выкл');
+function apToggle(){
+  var next = !apMainOn;
+  apUi(next);                    // красим сразу; если плата шлёт поле "ap" — поправит
+  cmd('/ap?on=' + (next ? 1 : 0));
 }
-
 document.getElementById('connPill').addEventListener('click', openConnDlg);
-if (cfg.user) connectMqtt();   // автоподключение при открытии
+
 // ================= НАСТРОЙКИ ПО BLE =================
 var cfgAuthOk=false, cfgCur='run', cfgData={}, cfgRssi=[], cfgPkeDel=[], cfgPendAct=[];
 
@@ -1013,8 +1015,7 @@ function cfgGo(p){
 
 function cfgHandle(line){
   var p1=line.indexOf('|',5); if(p1<0) return;
-  var p2=line.indexOf('|',p1+1); if(p2<0) return;
-  var page=line.substring(5,p1), body=line.substring(p2+1);
+  var page=line.substring(5,p1), body=line.substring(p1+1);
   var o; try{ o=JSON.parse(body); }catch(e){ return; }
   if(page==='auth'){ cfgAuthUi(!!o.auth); return; }
   if(page==='set'){
@@ -1273,34 +1274,14 @@ function cfgSave(){
   bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
 }
 
+
+
+if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
 <script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
 </script>
-<div class="overlay hidden" id="cfgOverlay">
-  <div class="modal cfgmodal">
-    <div class="m-title">Настройки платы</div>
-    <div class="cfgbox" id="cfgAuthBox">
-      <label>Пароль настроек</label>
-      <input id="cfgPass" type="password" autocomplete="off">
-      <div class="cfgmsg" id="cfgMsg"></div>
-      <div class="cfgbtns">
-        <button class="m-ok" onclick="cfgLogin()">Войти</button>
-        <button class="m-off" onclick="cfgHide()">Закрыть</button>
-      </div>
-    </div>
-    <div class="cfgbox" id="cfgMainBox">
-      <div class="cfgtabs" id="cfgTabs"></div>
-      <div id="cfgBody"></div>
-      <div class="cfgbtns">
-        <button class="m-ok" onclick="cfgSave()">Сохранить</button>
-        <button class="m-off" onclick="cfgHide()">Закрыть</button>
-      </div>
-      <div class="cfgmsg" id="cfgMsg2"></div>
-    </div>
-  </div>
-</div>
 </body>
 </html>
