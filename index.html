@@ -287,10 +287,12 @@ input[type=range].heat::-moz-range-thumb{
     <div class="btn teal" id="dfrF" onclick="defrost(1)">
       <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 13l4.5-6.5"/><path d="M7.5 13.5l4-2.5"/><path d="M6.5 18.5h11"/></svg></div>
       Переднее стекло
+      <div class="sub" id="dfrFt"></div>
     </div>
     <div class="btn teal" id="dfrR" onclick="defrost(2)">
       <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M7 10.5h3M13 10.5h3M7 13.5h3M13 13.5h3"/></svg></div>
       Заднее стекло
+      <div class="sub" id="dfrRt"></div>
     </div>
   </div>
 </div>
@@ -666,8 +668,8 @@ function applyState(d){
       seatPct[0] = d.seat1;
       seatPct[1] = d.seat2;
       steerPct = d.steer;
-      dfrF = !!d.dfrF;
-      dfrR = !!d.dfrR;
+      dfrF = ('hf' in d) ? !!d.hf : !!d.dfrF;
+      dfrR = ('hr' in d) ? !!d.hr : !!d.dfrR;
       steerStat = d.steerStat || 0;
       if ('ap' in d) apUi(d.ap);
       var vb = document.getElementById('vbat');
@@ -736,6 +738,8 @@ function applyState(d){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
+      document.getElementById('dfrFt').textContent = dfrF ? ('вкл · ' + fmt(d.hfs || 0)) : '';
+      document.getElementById('dfrRt').textContent = dfrR ? ('вкл · ' + fmt(d.hrs || 0)) : '';
 }
 function refresh(){
   if (direct){
@@ -786,8 +790,8 @@ function connectMqtt(){
       username: cfg.user,
       password: cfg.pass || '',
       clientId: 'rcar_' + Math.random().toString(16).slice(2),
-      reconnectPeriod: 5000,
-      connectTimeout: 8000
+      reconnectPeriod: 3000,
+      connectTimeout: 6000
     });
     mqttC.on('connect', function(){
       cloudUp = true; boardMs = 0; updatePill();
@@ -895,6 +899,7 @@ function bleAttach(d){
     return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
   }).then(function(cs){
     bleWr = cs[1];
+    bleBuf = '';
     return cs[0].startNotifications().then(function(ch){
       ch.addEventListener('characteristicvaluechanged', function(ev){
         bleBuf += new TextDecoder().decode(ev.target.value); blePump();
@@ -903,26 +908,13 @@ function bleAttach(d){
   }).then(function(){
     bleOn = true; updatePill(); bleUi();
     localStorage.setItem('bleWant','1');
+    try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
+    if (lastState) applyState(lastState);
     bleDev.addEventListener('gattserverdisconnected', function(){
       bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
-      if (bleWant) setTimeout(bleAuto, 1500);
+      try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
     });
   });
-}
-function bleAuto(){   // тихое переподключение к уже разрешённому устройству
-  if (!bleWant || bleOn || !navigator.bluetooth.getDevices) return;
-  navigator.bluetooth.getDevices().then(function(ds){
-    if (!ds.length) return;
-    var d = null;
-    if (bleDev) for (var i = 0; i < ds.length; i++) if (ds[i].id === bleDev.id) d = ds[i];
-    if (!d) for (var i = 0; i < ds.length; i++) if ((ds[i].name || '') === 'CarKey') d = ds[i];
-    if (!d) d = ds[0];
-    try { d.gatt.disconnect(); } catch(e){}   // гасим залипший GATT-объект
-    bleDev = d;
-    bleAttach(d).catch(function(){
-      setTimeout(function(){ if (bleWant && !bleOn) bleAttach(d).catch(function(){}); }, 1500);
-    });
-  }).catch(function(){});
 }
 function bleConnect(){
   if (!('bluetooth' in navigator)){
@@ -934,7 +926,8 @@ function bleConnect(){
     navigator.bluetooth.getDevices().then(function(ds){
       if (ds.length){
         bleWant = true; localStorage.setItem('bleWant','1');
-        bleAttach(ds[0]).catch(function(){ askDevice(); });
+        try { ds[0].gatt.disconnect(); } catch(e){}
+        bleAttach(ds[0]).catch(function(){ try{ ds[0].forget(); }catch(e){} askDevice(); });
       } else askDevice();
     }).catch(function(){ askDevice(); });
     return;
@@ -942,7 +935,7 @@ function bleConnect(){
   askDevice();
 }
 function askDevice(){
-  navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[BLE_SVC] })
+  navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
     .then(function(d){ bleWant = true; return bleAttach(d); })
     .catch(function(e){
       document.getElementById('stBle').textContent =
@@ -962,27 +955,6 @@ function bleUi(){
   document.getElementById('stBle').textContent = bleOn ? 'подключён' : 'не подключён';
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
-function bleRestore(){
-  if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
-  navigator.bluetooth.getDevices().then(function(ds){
-    if (!ds.length) return;
-    var d = null;
-    for (var i = 0; i < ds.length; i++) if ((ds[i].name || '') === 'CarKey'){ d = ds[i]; break; }
-    if (!d) d = ds[0];
-    bleWant = true; bleAttach(d).catch(function(){});
-  }).catch(function(){});
-}
-bleRestore();
-document.addEventListener('visibilitychange', function(){
-  if (!document.hidden && bleWant && !bleOn) bleAuto();
-});
-if (navigator.bluetooth && navigator.bluetooth.addEventListener){
-  try { navigator.bluetooth.addEventListener('availabilitychanged', function(){
-    if (bleWant && !bleOn) bleAuto();
-  }); } catch(e){}
-}
-setInterval(function(){ if (bleWant && !bleOn) bleAuto(); }, 5000);    // периодические попытки, пока машины нет в зоне
-
 /* --- AP основной платы: кнопка-тумблер --- */
 var apMainOn = false;          // стартуем красной: по умолчанию считаем AP выключенной
 function apUi(on){
@@ -1090,6 +1062,22 @@ function cfgHandle(line){
   }
   if(page==='rssi'){ cfgRssi=o.r||[]; cfgRssiUi(); return; }
   if(o.auth===0 && !('users' in o) && !('starter' in o)){ cfgAuthUi(false); return; }
+  if(page==='sig'){
+    if(o.trunk!=null) o.alTrunk=o.trunk;
+    if(o.open!=null) o.alOpen=o.open;
+    if(o.close!=null) o.alClose=o.close;
+    if(o.openSrc!=null){ o.os1=!!(o.openSrc&1); o.os2=!!(o.openSrc&2); o.os3=!!(o.openSrc&4); }
+    if(o.closeSrc!=null){ o.cs1=!!(o.closeSrc&1); o.cs2=!!(o.closeSrc&2); o.cs3=!!(o.closeSrc&4); }
+    if(o.chOpenSrc!=null){ o.co1=!!(o.chOpenSrc&1); o.co2=!!(o.chOpenSrc&2); o.co3=!!(o.chOpenSrc&4); }
+    if(o.chCloseSrc!=null){ o.cc1=!!(o.chCloseSrc&1); o.cc2=!!(o.chCloseSrc&2); o.cc3=!!(o.chCloseSrc&4); }
+    if(o.cuSrc!=null){ o.cu1=!!(o.cuSrc&1); o.cu2=!!(o.cuSrc&2); o.cu3=!!(o.cuSrc&4); }
+    if(o.clSrc!=null){ o.cl1=!!(o.clSrc&1); o.cl2=!!(o.clSrc&2); o.cl3=!!(o.clSrc&4); }
+    if(o.cuSec!=null) o.cfUSec=o.cuSec;
+    if(o.clSec!=null) o.cfLSec=o.clSec;
+    if(o.awSrc!=null){ o.aw1=!!(o.awSrc&1); o.aw2=!!(o.awSrc&2); o.aw3=!!(o.awSrc&4); o.aw4=!!(o.awSrc&8); }
+    if(o.winC!=null){ o.winW=!!(o.winC&1); o.winP=!!(o.winC&2); o.winO=!!(o.winC&4); o.winI=!!(o.winC&8); o.winR=!!(o.winC&16); }
+    else if(o.winMode!=null){ o.winO=(o.winMode===0); o.winI=(o.winMode===1); o.winR=(o.winMode===2); o.winP=(o.winMode===3); o.winW=(o.winMode===4); }
+  }
   cfgData[page]=o; cfgRender();
 }
 // ---- спецификация страниц (GET-ключ -> SET-имя, если отличатся) ----
@@ -1168,15 +1156,17 @@ var CFGF={
   F('cl1','Подсветка при закрытии: веб','cb'),
   F('cl2','Подсветка при закрытии: бесключевой','cb'),
   F('cl3','Подсветка при закрытии: пульт','cb'),
-  F('winMode','Стёкла: питание от',0,4,1,['выкл','зажигание','магнитола','бесключевой','всегда']),
-  F('winSrc1','Стёкла: веб','cb'),
-  F('winSrc2','Стёкла: бесключевой','cb'),
-  F('winSrc3','Стёкла: пульт','cb'),
+  F('winW','Стёкла: питание всегда','cb'),
+  F('winP','Стёкла: телефон рядом','cb'),
+  F('winO','Стёкла: замки открыты','cb'),
+  F('winI','Стёкла: зажигание','cb'),
+  F('winR','Стёкла: магнитола','cb'),
   F('aw1','Окно запуска по уровню: веб','cb'),
   F('aw2','Окно запуска по уровню: бесключевой','cb'),
   F('aw3','Окно запуска по уровню: пульт','cb'),
   F('aw4','Окно запуска по уровню: физический','cb'),
-  F('prLight','Свет \u00abпосле поездки\u00bb, с',0,300,5)]
+  F('prLight','Свет \u00abпосле поездки\u00bb, с',0,300,5),
+  F('flM','Вспышки при откр/закр',0,1,1,['аварийкой','ближний + габариты'])]
 };
 
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -1294,9 +1284,10 @@ function collectForm(p){
     if(!el)continue;
     var k=f.alias||f.k;
     var v=(f.mn==='cb')?(el.checked?'1':'0'):el.value;
+    if(p==='sig'&&f.mn==='cb'&&v==='0'&&f.k!=='silentHzd'&&f.k.slice(0,3)!=='win')continue;
     q+=(q?'&':'')+k+'='+encodeURIComponent(v);
   }
-  if(p==='sig') q+=(q?'&':'')+'awSet=1';
+  if(p==='sig') q+=(q?'&':'')+'awSet=1&winSet=1';
   return q;
 }
 function collectPke(){
