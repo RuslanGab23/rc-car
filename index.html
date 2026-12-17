@@ -790,7 +790,7 @@ function connectMqtt(){
       username: cfg.user,
       password: cfg.pass || '',
       clientId: 'rcar_' + Math.random().toString(16).slice(2),
-      reconnectPeriod: 3000,
+      reconnectPeriod: 5000,
       connectTimeout: 6000
     });
     mqttC.on('connect', function(){
@@ -876,7 +876,7 @@ function blePump(){
     if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
     var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
     if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
-      lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j);
+      lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j); if (cfgCur==='pke') cfgRssiUi();
       continue;
     }
     // краткий JSON моста: мержим его поля в последнее полное состояние
@@ -893,26 +893,35 @@ function blePump(){
 }
 function bleAttach(d){
   bleDev = d;
-  return d.gatt.connect().then(function(s){
-    bleC = s; return s.getPrimaryService(BLE_SVC);
-  }).then(function(svc){
-    return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
-  }).then(function(cs){
-    bleWr = cs[1];
-    bleBuf = '';
-    return cs[0].startNotifications().then(function(ch){
-      ch.addEventListener('characteristicvaluechanged', function(ev){
-        bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+  return new Promise(function(resolve, reject){
+    var t = setTimeout(function(){ reject(new Error('gatt timeout')); }, 4000);   // сторож: зависший GATT не ждём вечно
+    d.gatt.connect().then(function(s){
+      bleC = s; return s.getPrimaryService(BLE_SVC);
+    }).then(function(svc){
+      return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
+    }).then(function(cs){
+      bleWr = cs[1];
+      bleBuf = '';
+      return cs[0].startNotifications().then(function(ch){
+        ch.addEventListener('characteristicvaluechanged', function(ev){
+          bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+        });
       });
-    });
-  }).then(function(){
-    bleOn = true; updatePill(); bleUi();
-    localStorage.setItem('bleWant','1');
-    try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
-    if (lastState) applyState(lastState);
-    bleDev.addEventListener('gattserverdisconnected', function(){
-      bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
-      try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
+    }).then(function(){
+      clearTimeout(t);
+      bleOn = true; updatePill(); bleUi();
+      localStorage.setItem('bleWant','1');
+      try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
+      if (lastState) applyState(lastState);
+      bleDev.addEventListener('gattserverdisconnected', function(){
+        bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
+        try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
+      });
+      resolve();
+    }, function(e){
+      clearTimeout(t);
+      try { d.gatt.disconnect(); } catch(_){}
+      reject(e);
     });
   });
 }
@@ -927,7 +936,13 @@ function bleConnect(){
       if (ds.length){
         bleWant = true; localStorage.setItem('bleWant','1');
         try { ds[0].gatt.disconnect(); } catch(e){}
-        bleAttach(ds[0]).catch(function(){ try{ ds[0].forget(); }catch(e){} askDevice(); });
+        bleAttach(ds[0]).catch(function(){
+          document.getElementById('stBle').textContent = 'сбрасываю зависший GATT…';
+          try { ds[0].gatt.disconnect(); } catch(e){}
+          try { ds[0].forget(); } catch(e){}   // чистим кеш пары — как передёргивание Bluetooth
+          bleDev = null;
+          document.getElementById('stBle').textContent = 'нажмите «Подключить» ещё раз';
+        });
       } else askDevice();
     }).catch(function(){ askDevice(); });
     return;
@@ -1256,7 +1271,11 @@ function renderPke(){
 }
 
 function cfgRssiUi(){
-  var us=(cfgData.pke&&cfgData.pke.users)||[];
+  if(!cfgRssi.length) return;
+  if(!document.getElementById('rl_0')){   // строки ещё не отрисованы — перерисуем страницу
+    if(cfgCur==='pke') cfgRender();
+    return;
+  }
   for(var j=0;j<cfgRssi.length;j++){
     var e=document.getElementById('rl_'+j);
     if(e) e.innerHTML=rssiBar(cfgRssi[j]);
