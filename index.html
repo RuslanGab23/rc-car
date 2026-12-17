@@ -738,8 +738,8 @@ function applyState(d){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
-      document.getElementById('dfrFt').textContent = dfrF ? ('вкл · ' + fmt(d.hfs || 0)) : '';
-      document.getElementById('dfrRt').textContent = dfrR ? ('вкл · ' + fmt(d.hrs || 0)) : '';
+      document.getElementById('dfrFt').textContent = dfrF ? fmt(heatFL) : '';
+      document.getElementById('dfrRt').textContent = dfrR ? fmt(heatRL) : '';
 }
 function refresh(){
   if (direct){
