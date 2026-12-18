@@ -892,9 +892,8 @@ function blePump(){
     lastState = s; if (!direct) applyState(s);
   }
 }
-function bleFail(d){                    // чистка: как «закрытие страницы», но без её перезапуска
-  try { d.gatt.disconnect(); } catch(e){}
-  try { if (d.forget) d.forget(); } catch(e){}
+function bleFail(d){                    // чистка: разрыв GATT; разрешение НЕ стираем,
+  try { d.gatt.disconnect(); } catch(e){}       // чтобы тихий путь getDevices работал всегда
   bleDev = null; bleC = null; bleWr = null;
 }
 function bleAttach(d){
@@ -941,44 +940,36 @@ function bleAttach(d){
     }, 400);
   });
 }
-var bleAskNext = false;   // тихий путь сорвался — следующий клик сразу откроет список
 function bleConnect(){
   if (!('bluetooth' in navigator)){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
   if (bleOn) return;
-  document.getElementById('stBle').textContent = 'переподключение…';
-  if (navigator.bluetooth.getDevices){
+  if (navigator.bluetooth.getDevices){   // тихий путь всегда первый: работает и без рекламы платы
+    document.getElementById('stBle').textContent = 'переподключение…';
     navigator.bluetooth.getDevices().then(function(ds){
-      // разрешённая машина есть и предыдущий тихий путь не падал — подключаемся тихо
-      if (ds.length && !bleAskNext){
+      if (ds.length){
         bleWant = true; localStorage.setItem('bleWant','1');
-        return bleAttach(ds[0]).catch(function(e){
-          bleFail(ds[0]);                     // забываем «залипший» объект
-          bleAskNext = true;                  // в следующий раз — сразу окно выбора
+        bleAttach(ds[0]).catch(function(){
           document.getElementById('stBle').textContent =
             'Плата не ответила — нажмите «Подключить» ещё раз';
         });
-      }
-      askDevice();
+      } else askDevice();                // машины в разрешениях нет — окно выбора
     }).catch(function(){ askDevice(); });
     return;
   }
   askDevice();
 }
 function askDevice(){
-  document.getElementById('stBle').textContent = 'ищу машину…';
-  setTimeout(function(){              // 0,7 с: телефону — доиграть teardown, плате — поднять рекламу
-    navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
-      .then(function(d){ bleWant = true; bleAskNext = false; return bleAttach(d); })
-      .catch(function(e){
-        document.getElementById('stBle').textContent =
-          (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
-          (e && /timeout/i.test(e.message || '')) ? 'Плата не ответила — нажмите «Подключить» ещё раз' :
-          'Ошибка: ' + (e && e.message);
-      });
-  }, 700);
+  navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
+    .then(function(d){ bleWant = true; return bleAttach(d); })
+    .catch(function(e){
+      document.getElementById('stBle').textContent =
+        (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
+        (e && /timeout/i.test(e.message || '')) ? 'Плата не ответила — нажмите «Подключить» ещё раз' :
+        'Ошибка: ' + (e && e.message);
+    });
 }
 function bleDisconnect(){
   localStorage.removeItem('bleWant');
@@ -1370,6 +1361,13 @@ function cfgSave(){
   if(!q){ cfgMsg2('Нет изменений'); return; }
   cfgArm('Отправляем…');
   bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
+}
+/* авто-переподключение при старте приложения: тихий путь, окно выбора не открываем */
+if (localStorage.getItem('bleWant') === '1' &&
+    navigator.bluetooth && navigator.bluetooth.getDevices){
+  navigator.bluetooth.getDevices().then(function(ds){
+    if (ds.length && !bleOn) bleAttach(ds[0]).catch(function(){});
+  }).catch(function(){});
 }
 if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
