@@ -867,6 +867,11 @@ function bleSend(u){
   if (d.length > 512) d = d.subarray(0, 512);
   bleWr.writeValue(d).catch(function(){});
 }
+function bleFail(d){                  // чистка как «закрытие страницы», но без её перезапуска
+  try { d.gatt.disconnect(); } catch(e){}
+  try { if (d.forget) d.forget(); } catch(e){}
+  bleDev = null; bleC = null; bleWr = null;
+}
 function blePump(){
   var nl;
   while ((nl = bleBuf.indexOf('\n')) >= 0){
@@ -893,36 +898,46 @@ function blePump(){
 }
 function bleAttach(d){
   bleDev = d;
+  bleHadSession = true;               // в этой странице BLE уже трогали
+  // обработчик разрыва вешаем ДО connect — по одному разу на объект
+  d.addEventListener('gattserverdisconnected', function(){
+    bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
+    try { bleDev.gatt.disconnect(); } catch(e){}
+  });
   return new Promise(function(resolve, reject){
-    var t = setTimeout(function(){ reject(new Error('gatt timeout')); }, 4000);   // сторож: зависший GATT не ждём вечно
-    d.gatt.connect().then(function(s){
-      bleC = s; return s.getPrimaryService(BLE_SVC);
-    }).then(function(svc){
-      return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
-    }).then(function(cs){
-      bleWr = cs[1];
-      bleBuf = '';
-      return cs[0].startNotifications().then(function(ch){
-        ch.addEventListener('characteristicvaluechanged', function(ev){
-          bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+    var dead = false;
+    var t = setTimeout(function(){    // сторож: зависший GATT не ждём вечно
+      dead = true; bleFail(d);
+      reject(new Error('gatt timeout'));
+    }, 12000);                        // было 4000 — обрезанный connect оставлял «зомби»-сеанс
+    setTimeout(function(){            // пауза: плате нужно перезапустить рекламу,
+      if (dead) return;               // телефону — доиграть teardown прошлой связи
+      d.gatt.connect().then(function(s){
+        bleC = s; return s.getPrimaryService(BLE_SVC);
+      }).then(function(svc){
+        return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
+      }).then(function(cs){
+        bleWr = cs[1];
+        bleBuf = '';
+        return cs[0].startNotifications().then(function(ch){
+          ch.addEventListener('characteristicvaluechanged', function(ev){
+            bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+          });
         });
+      }).then(function(){
+        if (dead) return;
+        clearTimeout(t);
+        bleOn = true; updatePill(); bleUi();
+        localStorage.setItem('bleWant','1');
+        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}
+        if (lastState) applyState(lastState);
+        resolve();
+      }, function(e){
+        if (dead) return;
+        clearTimeout(t);
+        reject(e);
       });
-    }).then(function(){
-      clearTimeout(t);
-      bleOn = true; updatePill(); bleUi();
-      localStorage.setItem('bleWant','1');
-      try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
-      if (lastState) applyState(lastState);
-      bleDev.addEventListener('gattserverdisconnected', function(){
-        bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
-        try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
-      });
-      resolve();
-    }, function(e){
-      clearTimeout(t);
-      try { d.gatt.disconnect(); } catch(_){}
-      reject(e);
-    });
+    }, 400);
   });
 }
 function bleConnect(){
@@ -930,18 +945,20 @@ function bleConnect(){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
-  if (!bleOn && navigator.bluetooth.getDevices){
+  if (bleOn) return;
+  if (bleHadSession){                 // в этой странице сеанс уже был — старый объект «залипает»
+    document.getElementById('stBle').textContent = 'выберите машину в списке';
+    askDevice();
+    return;
+  }
+  if (navigator.bluetooth.getDevices){
     document.getElementById('stBle').textContent = 'переподключение…';
     navigator.bluetooth.getDevices().then(function(ds){
       if (ds.length){
         bleWant = true; localStorage.setItem('bleWant','1');
-        try { ds[0].gatt.disconnect(); } catch(e){}
-        bleAttach(ds[0]).catch(function(){
-          document.getElementById('stBle').textContent = 'сбрасываю зависший GATT…';
-          try { ds[0].gatt.disconnect(); } catch(e){}
-          try { ds[0].forget(); } catch(e){}   // чистим кеш пары — как передёргивание Bluetooth
-          bleDev = null;
-          document.getElementById('stBle').textContent = 'нажмите «Подключить» ещё раз';
+        bleAttach(ds[0]).catch(function(e){
+          bleFail(ds[0]);
+          document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
         });
       } else askDevice();
     }).catch(function(){ askDevice(); });
@@ -954,7 +971,9 @@ function askDevice(){
     .then(function(d){ bleWant = true; return bleAttach(d); })
     .catch(function(e){
       document.getElementById('stBle').textContent =
-        (e && e.name === 'NotFoundError') ? 'устройство не выбрано' : 'Ошибка: ' + (e && e.message);
+        (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
+        (e && /timeout/i.test(e.message || '')) ? 'Плата не ответила — нажмите «Подключить» ещё раз' :
+        'Ошибка: ' + (e && e.message);
     });
 }
 function bleDisconnect(){
