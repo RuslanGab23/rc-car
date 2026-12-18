@@ -892,13 +892,13 @@ function blePump(){
     lastState = s; if (!direct) applyState(s);
   }
 }
-function bleFail(d){                    // чистка: разрыв GATT; разрешение НЕ стираем,
-  try { d.gatt.disconnect(); } catch(e){}       // чтобы тихий путь getDevices работал всегда
-  bleDev = null; bleC = null; bleWr = null;
+function bleFail(d){                    // чистка без забывания: разрешение телефона сохраняется
+  try { d.gatt.disconnect(); } catch(e){}
+  bleDev = null; bleC = null; bleWr = null; bleBuf = '';
 }
 function bleAttach(d){
   bleDev = d;
-  bleHadSession = true;                 // в этой странице BLE уже трогали (сброс — перезагрузкой)
+  bleHadSession = true;                 // в этой странице сеанс уже был (сброс — перезагрузкой)
   // обработчик разрыва вешаем ДО connect и один раз на объект устройства
   d.addEventListener('gattserverdisconnected', function(){
     bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
@@ -909,9 +909,11 @@ function bleAttach(d){
     var t = setTimeout(function(){      // сторож: зависший GATT не ждём вечно
       dead = true; bleFail(d);
       reject(new Error('gatt timeout'));
-    }, 12000);                          // было 4000 — обрезанный connect оставлял «зомби»-сеанс
-    setTimeout(function(){              // пауза: плате — перезапустить рекламу, телефону — доиграть teardown
+    }, 12000);
+    var att = 0;                        // после разрыва стек телефона доигрывает teardown —
+    function tryConnect(){              // первые попытки могут падать; до 3 раз с паузой
       if (dead) return;
+      att++;
       d.gatt.connect().then(function(s){
         bleC = s; return s.getPrimaryService(BLE_SVC);
       }).then(function(svc){
@@ -934,10 +936,11 @@ function bleAttach(d){
         resolve();
       }, function(e){
         if (dead) return;
-        clearTimeout(t);
-        reject(e);
+        if (att < 3){ setTimeout(tryConnect, 1200); return; }
+        clearTimeout(t); bleFail(d); reject(e);
       });
-    }, 400);
+    }
+    setTimeout(tryConnect, 400);
   });
 }
 function bleConnect(){
@@ -946,24 +949,39 @@ function bleConnect(){
     return;
   }
   if (bleOn) return;
-  if (navigator.bluetooth.getDevices){   // тихий путь всегда первый: работает и без рекламы платы
-    document.getElementById('stBle').textContent = 'переподключение…';
-    navigator.bluetooth.getDevices().then(function(ds){
-      if (ds.length){
-        bleWant = true; localStorage.setItem('bleWant','1');
-        bleAttach(ds[0]).catch(function(){
-          document.getElementById('stBle').textContent =
-            'Плата не ответила — нажмите «Подключить» ещё раз';
-        });
-      } else askDevice();                // машины в разрешениях нет — окно выбора
-    }).catch(function(){ askDevice(); });
+  document.getElementById('stBle').textContent = 'переподключение…';
+  function viaGetDevices(){
+    if (navigator.bluetooth.getDevices){
+      navigator.bluetooth.getDevices().then(function(ds){
+        if (ds.length){
+          bleWant = true; localStorage.setItem('bleWant','1');
+          bleAttach(ds[0]).catch(function(e){
+            document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
+          });
+        } else askDevice();
+      }).catch(function(){ askDevice(); });
+      return;
+    }
+    askDevice();
+  }
+  if (bleDev){                          // объект после ручного «Отключить» — самый быстрый путь
+    bleWant = true; localStorage.setItem('bleWant','1');
+    bleAttach(bleDev).catch(function(e){
+      bleFail(bleDev);                  // подчистили залипший GATT, разрешение сохранилось
+      viaGetDevices();                  // и сразу тихий путь через getDevices
+    });
     return;
   }
-  askDevice();
+  viaGetDevices();
 }
 function askDevice(){
   navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
-    .then(function(d){ bleWant = true; return bleAttach(d); })
+    .then(function(d){
+      bleWant = true; localStorage.setItem('bleWant','1');
+      return bleAttach(d).catch(function(e){
+        document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
+      });
+    })
     .catch(function(e){
       document.getElementById('stBle').textContent =
         (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
@@ -976,7 +994,7 @@ function bleDisconnect(){
   bleWant = false; bleOn = false;
   try { if (bleC) bleC.disconnect(); } catch(e){}
   if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
-  bleC = null; bleWr = null;
+  bleC = null; bleWr = null; bleBuf = '';
   updatePill(); bleUi();
 }
 function bleUi(){
@@ -1362,14 +1380,14 @@ function cfgSave(){
   cfgArm('Отправляем…');
   bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
 }
-/* авто-переподключение при старте приложения: тихий путь, окно выбора не открываем */
-if (localStorage.getItem('bleWant') === '1' &&
-    navigator.bluetooth && navigator.bluetooth.getDevices){
+if (cfg.user) connectMqtt();   // автоподключение при открытии
+
+// автоподключение BLE при открытии страницы, если раньше подключались
+if (navigator.bluetooth && navigator.bluetooth.getDevices && localStorage.getItem('bleWant') === '1'){
   navigator.bluetooth.getDevices().then(function(ds){
-    if (ds.length && !bleOn) bleAttach(ds[0]).catch(function(){});
+    if (ds.length) bleAttach(ds[0]).catch(function(){});
   }).catch(function(){});
 }
-if (cfg.user) connectMqtt();   // автоподключение при открытии
 </script>
 <script>
 if ('serviceWorker' in navigator) {
