@@ -437,6 +437,7 @@ var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.h
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
 var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWant = false;
+var bleHadSession = false;   // трогали ли BLE в этой странице (сброс при перезагрузке)
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
@@ -867,11 +868,6 @@ function bleSend(u){
   if (d.length > 512) d = d.subarray(0, 512);
   bleWr.writeValue(d).catch(function(){});
 }
-function bleFail(d){                  // чистка как «закрытие страницы», но без её перезапуска
-  try { d.gatt.disconnect(); } catch(e){}
-  try { if (d.forget) d.forget(); } catch(e){}
-  bleDev = null; bleC = null; bleWr = null;
-}
 function blePump(){
   var nl;
   while ((nl = bleBuf.indexOf('\n')) >= 0){
@@ -896,22 +892,27 @@ function blePump(){
     lastState = s; if (!direct) applyState(s);
   }
 }
+function bleFail(d){                    // чистка: как «закрытие страницы», но без её перезапуска
+  try { d.gatt.disconnect(); } catch(e){}
+  try { if (d.forget) d.forget(); } catch(e){}
+  bleDev = null; bleC = null; bleWr = null;
+}
 function bleAttach(d){
   bleDev = d;
-  bleHadSession = true;               // в этой странице BLE уже трогали
-  // обработчик разрыва вешаем ДО connect — по одному разу на объект
+  bleHadSession = true;                 // в этой странице BLE уже трогали (сброс — перезагрузкой)
+  // обработчик разрыва вешаем ДО connect и один раз на объект устройства
   d.addEventListener('gattserverdisconnected', function(){
     bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
-    try { bleDev.gatt.disconnect(); } catch(e){}
+    try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
   });
   return new Promise(function(resolve, reject){
     var dead = false;
-    var t = setTimeout(function(){    // сторож: зависший GATT не ждём вечно
+    var t = setTimeout(function(){      // сторож: зависший GATT не ждём вечно
       dead = true; bleFail(d);
       reject(new Error('gatt timeout'));
-    }, 12000);                        // было 4000 — обрезанный connect оставлял «зомби»-сеанс
-    setTimeout(function(){            // пауза: плате нужно перезапустить рекламу,
-      if (dead) return;               // телефону — доиграть teardown прошлой связи
+    }, 12000);                          // было 4000 — обрезанный connect оставлял «зомби»-сеанс
+    setTimeout(function(){              // пауза: плате — перезапустить рекламу, телефону — доиграть teardown
+      if (dead) return;
       d.gatt.connect().then(function(s){
         bleC = s; return s.getPrimaryService(BLE_SVC);
       }).then(function(svc){
@@ -929,7 +930,7 @@ function bleAttach(d){
         clearTimeout(t);
         bleOn = true; updatePill(); bleUi();
         localStorage.setItem('bleWant','1');
-        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}
+        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
         if (lastState) applyState(lastState);
         resolve();
       }, function(e){
@@ -946,7 +947,7 @@ function bleConnect(){
     return;
   }
   if (bleOn) return;
-  if (bleHadSession){                 // в этой странице сеанс уже был — старый объект «залипает»
+  if (bleHadSession){                   // в этой странице сеанс уже был — старый объект «залипает»
     document.getElementById('stBle').textContent = 'выберите машину в списке';
     askDevice();
     return;
