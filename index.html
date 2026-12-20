@@ -339,6 +339,12 @@ input[type=range].heat::-moz-range-thumb{
       <button class="m-ok" onclick="doExtend(15)">+15 мин</button>
       <button class="m-ok" onclick="doExtend(20)">+20 мин</button>
       <button class="m-ok" onclick="doExtend(25)">+25 мин</button>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <input type="number" id="extMin" min="1" max="60" value="30"
+               style="width:90px;background:#2a2a3e;border:1px solid var(--border);
+                      color:#fff;border-radius:8px;padding:8px;font-size:1em;text-align:center">
+        <button class="m-ok" onclick="doExtend(document.getElementById('extMin').value)">Применить</button>
+      </div>
       <button class="m-off" onclick="closeExtend()">Отмена</button>
     </div>
   </div>
@@ -625,8 +631,10 @@ function closeExtend(){
   document.getElementById('extOverlay').classList.add('hidden');
 }
 function doExtend(min){
+  min = parseInt(min, 10) || 0;
+  if (min < 1 || min > 60){ alert('Вводите от 1 до 60 минут'); return; }
   if (!direct){
-    if (bleOn){ bleSend('/extend?min=' + min); closeExtend(); return; }
+    if (bleOn){ bleSend('/warmext?n=' + min); closeExtend(); return; }
     if (cloudUp){ mqttSend('/warmext?n=' + min); closeExtend(); refresh(); return; }
     document.getElementById('ack').textContent = 'Нет связи';
     closeExtend();
@@ -717,11 +725,6 @@ function applyState(d){
       for (var i = 0; i < 3; i++) {
         document.getElementById('l' + i).classList.toggle('on', !!((d.light >> i) & 1));
       }
-      var lf = document.getElementById('lfb');
-      if (lf) lf.textContent = 'Ближний: ' + (d.lo ? 'горит' : 'нет') +
-        ' \u00b7 Габариты: ' + (d.pa ? 'горят' : 'нет') +
-        ' \u00b7 Б2: ' + (d.b2 ? 'вкл' : 'выкл') + ' \u00b7 Г2: ' + (d.g2 ? 'вкл' : 'выкл');
-
       var b1 = document.getElementById('seat1'), p1 = seatPct[0];
       b1.classList.toggle('on', p1 > 0);
       document.getElementById('seat1t').textContent = p1 > 0 ? (p1 + '% · ' + fmt(d.s1sec)) : '';
@@ -1171,7 +1174,8 @@ var CFGF={
   F('wmMs','Ручной: длительность, мс',100,10000,100),
   F('waBeam','Авто: только с ближним','cb'),
   F('waHold','Авто: порог удержания, мс',100,10000,100),
-  F('waMs','Авто: длительность, мс',100,10000,100)],
+  F('waMs','Авто: длительность, мс',100,10000,100),
+  F('fogSrc','ЗПТФ от',1,2,1,['ближний','габариты'])],
  sig:[
   F('alTrunk','Вспышки при багажнике',0,3,1,FLASH),
   F('alOpen','Вспышки при открытии',0,3,1,FLASH),
@@ -1213,7 +1217,7 @@ var CFGF={
   F('aw3','Окно запуска по уровню: пульт','cb'),
   F('aw4','Окно запуска по уровню: физический','cb'),
   F('prLight','Свет \u00abпосле поездки\u00bb, с',0,300,5),
-  F('flM','Вспышки при откр/закр',0,1,1,['аварийкой','ближний + габариты'])]
+  F('flM','Вспышки при откр/закр',0,1,1,['аварийка','ближний+габариты'])]
 };
 
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
