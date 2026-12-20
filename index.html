@@ -311,8 +311,13 @@ input[type=range].heat::-moz-range-thumb{
   </div>
 </div>
 
-<div class="cols" style="margin-top:16px">
+<div class="card" style="margin-top:16px">
+  <h2>Система</h2>
+  <div class="btn red horn" onclick="openReset()">
+    <div><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></div>
+    Перезагрузить плату
   </div>
+</div>
 
 <div class="ack" id="ack"></div>
 
@@ -332,7 +337,7 @@ input[type=range].heat::-moz-range-thumb{
 
 <div class="overlay hidden" id="extOverlay">
   <div class="modal">
-    <div class="m-title">Добавить время прогрева</div>
+    <div class="m-title">Время прогрева</div>
     <div class="ext-grid">
       <button class="m-ok" onclick="doExtend(5)">+5 мин</button>
       <button class="m-ok" onclick="doExtend(10)">+10 мин</button>
@@ -343,9 +348,19 @@ input[type=range].heat::-moz-range-thumb{
         <input type="number" id="extMin" min="1" max="60" value="30"
                style="width:90px;background:#2a2a3e;border:1px solid var(--border);
                       color:#fff;border-radius:8px;padding:8px;font-size:1em;text-align:center">
-        <button class="m-ok" onclick="doExtend(document.getElementById('extMin').value)">Применить</button>
+        <button class="m-ok" onclick="doSet(document.getElementById('extMin').value)">Задать</button>
       </div>
       <button class="m-off" onclick="closeExtend()">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="resetOverlay">
+  <div class="modal">
+    <div class="m-title">Перезагрузить плату?</div>
+    <div class="m-btns">
+      <button class="m-off" onclick="closeReset()">Отмена</button>
+      <button class="m-ok" style="background:var(--red);color:#fff" onclick="doReset()">Перезагрузить</button>
     </div>
   </div>
 </div>
@@ -655,6 +670,43 @@ function doExtend(min){
     })
     .catch(function(e){ closeExtend(); alert('Не удалось связаться с платой: ' + e); });
 }
+function doSet(min){
+  min = parseInt(min, 10) || 0;
+  if (min < 1 || min > 60){ alert('Вводите от 1 до 60 минут'); return; }
+  if (!direct){
+    if (bleOn){ bleSend('/warmset?min=' + min); closeExtend(); return; }
+    if (cloudUp){ mqttSend('/warmset?min=' + min); closeExtend(); refresh(); return; }
+    document.getElementById('ack').textContent = 'Нет связи';
+    closeExtend();
+    return;
+  }
+  fetch('/warmset?min=' + min)
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var j = null;
+      try { j = JSON.parse(t); } catch(e) {}
+      if (j && j.ok) {
+        closeExtend(); refresh();
+      } else {
+        closeExtend();
+        alert(j && j.msg ? j.msg : 'Плата не приняла значение — нужен обработчик /warmset в скетче');
+      }
+    })
+    .catch(function(e){ closeExtend(); alert('Не удалось связаться с платой: ' + e); });
+}
+function openReset(){
+  lockBody();
+  document.getElementById('resetOverlay').classList.remove('hidden');
+}
+function closeReset(){
+  unlockBody();
+  document.getElementById('resetOverlay').classList.add('hidden');
+}
+function doReset(){
+  closeReset();
+  cmd('/reset');
+  document.getElementById('ack').textContent = 'Плата перезагружается — связь вернётся через 10–20 с';
+}
 function heatOff(){
   heatCmd(curHeat, 0);
   if (curHeat === 3) steerPct = 0; else seatPct[curHeat-1] = 0;
@@ -742,8 +794,8 @@ function applyState(d){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
-      document.getElementById('dfrFt').textContent = dfrF ? fmt(heatFL) : '';
-      document.getElementById('dfrRt').textContent = dfrR ? fmt(heatRL) : '';
+      document.getElementById('dfrFt').textContent = (d.hfsec > 0) ? fmt(d.hfsec) : '';
+      document.getElementById('dfrRt').textContent = (d.hrsec > 0) ? fmt(d.hrsec) : '';
 }
 function refresh(){
   if (direct){
