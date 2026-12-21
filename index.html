@@ -794,8 +794,8 @@ function applyState(d){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
-      document.getElementById('dfrFt').textContent = (d.hfsec > 0) ? fmt(d.hfsec) : '';
-      document.getElementById('dfrRt').textContent = (d.hrsec > 0) ? fmt(d.hrsec) : '';
+      document.getElementById('dfrFt').textContent = (d.hfs > 0) ? fmt(d.hfs) : '';
+      document.getElementById('dfrRt').textContent = (d.hrs > 0) ? fmt(d.hrs) : '';
 }
 function refresh(){
   if (direct){
