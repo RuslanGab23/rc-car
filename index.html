@@ -60,7 +60,7 @@ h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#38bdf8;text-align:c
 }
 .bigbtn:active{transform:scale(.95)}
 .bigbtn.radio{background:#26c6da;border-color:#4dd0e1;box-shadow:0 0 18px rgba(38,198,218,.55);color:#04222a}
-.bigbtn.ign{background:#43a047;border-color:#66bb6a;box-shadow:0 0 18px rgba(76,175,80,.5)}
+.bigbtn.ign{background:#fdd835;border-color:#ffe082;box-shadow:0 0 18px rgba(253,216,53,.55)}
 .bigbtn.gen{background:#fb8c00;border-color:#ffa726;box-shadow:0 0 18px rgba(251,140,0,.5)}
 .bigbtn.run{background:#e53935;border-color:#ef5350;box-shadow:0 0 20px rgba(229,57,53,.6)}
 .warm{color:var(--teal);text-align:center;font-weight:600;min-height:1.3em;font-size:.95em}
@@ -233,16 +233,21 @@ input[type=range].heat::-moz-range-thumb{
 .cz.lok.on circle,.cz.lkc.on circle,.cz.trk.on circle{fill:rgba(33,150,243,.35);stroke:#64b5f6}
 #czStart circle,#czStart rect{fill:rgba(244,67,54,.07);stroke:var(--red);stroke-width:2}
 #czStart .ic{stroke:var(--red)}
-#czStart.ign circle,#czStart.ign rect{fill:#43a047;stroke:#66bb6a}
+#czStart.ign circle,#czStart.ign rect{fill:#fdd835;stroke:#ffe082}
 #czStart.radio circle,#czStart.radio rect{fill:#26c6da;stroke:#4dd0e1}
 #czStart.radio .ic{stroke:#04222a}
 #czStart.gen circle,#czStart.gen rect{fill:#fb8c00;stroke:#ffa726}
 #czStart.run circle,#czStart.run rect{fill:#e53935;stroke:#ef5350}
+#czStart.ign .ic,#czStart.gen .ic,#czStart.run .ic{stroke:#fff}
+#czStart.ign circle,#czStart.ign rect{filter:drop-shadow(0 0 12px rgba(253,216,53,.6))}
+#czStart.radio circle,#czStart.radio rect{filter:drop-shadow(0 0 12px rgba(38,198,218,.6))}
+#czStart.gen circle,#czStart.gen rect{filter:drop-shadow(0 0 12px rgba(251,140,0,.55))}
+#czStart.run circle,#czStart.run rect{filter:drop-shadow(0 0 14px rgba(229,57,53,.7))}
 .glass rect{fill:rgba(38,198,218,.05);stroke:var(--teal);stroke-width:1.6;stroke-dasharray:7 5}
 .glass.on rect{fill:rgba(38,198,218,.3);stroke:#fff;stroke-dasharray:none}
-.cz.glass.on .ic{display:none}
-.cz.glass .tmt{opacity:0;transition:opacity .15s}
-.cz.glass.on .tmt{opacity:1}
+.glass.on .ic{display:none}
+.glass .tmt{opacity:0;transition:opacity .15s}
+.glass.on .tmt{opacity:1}
 #carArt{pointer-events:none}
 @keyframes hazFlash{0%,49%{opacity:1}50%,100%{opacity:.12}}
 .hzflash .ic{animation:hazFlash .5s steps(1) infinite}
@@ -1568,8 +1573,10 @@ function applyState(d){
       document.getElementById('turnR').classList.toggle('on', !!(d.steerStat & 8));
       document.getElementById('dfrF').classList.toggle('on', dfrF);
       document.getElementById('dfrR').classList.toggle('on', dfrR);
-      document.getElementById('dfrFt').textContent = (d.hfsec > 0) ? fmt(d.hfsec) : '';
-      document.getElementById('dfrRt').textContent = (d.hrsec > 0) ? fmt(d.hrsec) : '';
+      var hf = (d.hfs != null) ? d.hfs : d.hfsec;
+      var hr = (d.hrs != null) ? d.hrs : d.hrsec;
+      document.getElementById('dfrFt').textContent = (hf > 0) ? fmt(hf) : '';
+      document.getElementById('dfrRt').textContent = (hr > 0) ? fmt(hr) : '';
       if (typeof svgSync === 'function') svgSync(d);
 }
 function refresh(){
@@ -1625,7 +1632,7 @@ function connectMqtt(){
       connectTimeout: 6000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; boardMs = 0; updatePill();
+      cloudUp = true; boardMs = Date.now(); updatePill();
       mqttC.subscribe(topicBase() + '/state/#');
       mqttC.publish(topicBase() + '/cmd', 'mqtt_now');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
@@ -1667,6 +1674,7 @@ function saveAppCfg(){
   cfg.car    = document.getElementById('apCar').value.trim() || 'rio';
   saveCfg();
   document.getElementById('appOverlay').classList.add('hidden');
+  brokerAuto = true;
   connectMqtt();
 }
 /* --- окно подключения --- */
@@ -1682,8 +1690,10 @@ function connUi(){
 }
 function toggleBroker(){
   if (cloudUp && mqttC){
+    brokerAuto = false;
     mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); connUi();
   } else {
+    brokerAuto = true;
     connectMqtt();
     document.getElementById('connOverlay').classList.add('hidden');  // коннект идёт в фоне
   }
@@ -2211,14 +2221,54 @@ function cfgSave(){
   cfgArm('Отправляем…');
   bleSendRaw('#CFG|set|'+cfgCur+'|'+q);
 }
-if (cfg.user) connectMqtt();   // автоподключение при открытии
-
-// автоподключение BLE при открытии страницы, если раньше подключались
-if (navigator.bluetooth && navigator.bluetooth.getDevices && localStorage.getItem('bleWant') === '1'){
-  navigator.bluetooth.getDevices().then(function(ds){
-    if (ds.length) bleAttach(ds[0]).catch(function(){});
-  }).catch(function(){});
+/* --- автоподключение: брокер (повторы, пока не подключится) --- */
+var mqttAutoBusy = false, brokerAuto = true;
+function loadMqttLib(cb){
+  if (typeof mqtt !== 'undefined'){ cb(); return; }
+  if (loadMqttLib.busy) return;
+  loadMqttLib.busy = true;
+  var s = document.createElement('script');
+  s.src = 'mqtt.min.js';
+  s.onload = function(){ loadMqttLib.busy = false; cb(); };
+  s.onerror = function(){ loadMqttLib.busy = false; };
+  document.head.appendChild(s);
 }
+function mqttAuto(){
+  if (mqttAutoBusy || mqttC || !brokerAuto || !cfg.user || !cfg.server || document.hidden) return;
+  mqttAutoBusy = true;
+  loadMqttLib(function(){
+    try { connectMqtt(); } catch(e){}
+    mqttAutoBusy = false;
+  });
+}
+setInterval(mqttAuto, 10000);
+window.addEventListener('online', function(){ mqttAuto(); });
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) mqttAuto();
+});
+mqttAuto();   // подключение при открытии
+
+/* --- автоподключение: BLE (повторы, пока не подключится) --- */
+var bleAutoBusy = false;
+function bleAuto(){
+  if (bleAutoBusy || bleOn) return;
+  if (!bleWant || document.hidden) return;
+  if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
+  bleAutoBusy = true;
+  function viaDev(d){
+    bleAttach(d).then(function(){ bleAutoBusy = false; },
+                      function(){ bleFail(d); bleAutoBusy = false; });
+  }
+  if (bleDev){ viaDev(bleDev); return; }
+  navigator.bluetooth.getDevices().then(function(ds){
+    if (ds.length) viaDev(ds[0]); else bleAutoBusy = false;
+  }).catch(function(){ bleAutoBusy = false; });
+}
+setInterval(bleAuto, 10000);
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) bleAuto();
+});
+bleAuto();   // подключение при открытии, если раньше подключались
 </script>
 <script>
 if ('serviceWorker' in navigator) {
