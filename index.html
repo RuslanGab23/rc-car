@@ -124,6 +124,15 @@ input[type=range].heat::-moz-range-thumb{
   0%,49%{border-color:var(--green);color:var(--green)}
   50%,100%{border-color:var(--border);color:#a0a0c0}
 }
+@keyframes pillBlinkBle{
+  0%,49%{border-color:var(--teal);color:var(--teal)}
+  50%,100%{border-color:var(--border);color:#a0a0c0}
+}
+#connPill.ble.blink{animation:pillBlinkBle 1.2s steps(1) infinite}
+@keyframes pgInR{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pgInL{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+.swipe-r{animation:pgInR .18s ease-out}
+.swipe-l{animation:pgInL .18s ease-out}
 #connOverlay{z-index:20}
 #connOverlay .modal{min-width:290px;max-width:340px;text-align:left}
 #connOverlay .row{display:block;margin:10px 0;padding:10px 12px;border:1px solid var(--border);
@@ -249,11 +258,6 @@ input[type=range].heat::-moz-range-thumb{
 .glass .tmt{opacity:0;transition:opacity .15s}
 .glass.on .tmt{opacity:1}
 #carArt{pointer-events:none}
-/* --- анимация въезда страницы при свайпе --- */
-.swin-l{animation:swL .18s ease-out}
-.swin-r{animation:swR .18s ease-out}
-@keyframes swL{from{opacity:0;transform:translateX(38px)}to{opacity:1;transform:none}}
-@keyframes swR{from{opacity:0;transform:translateX(-38px)}to{opacity:1;transform:none}}
 @keyframes hazFlash{0%,49%{opacity:1}50%,100%{opacity:.12}}
 .hzflash .ic{animation:hazFlash .5s steps(1) infinite}
 </style>
@@ -1059,7 +1063,7 @@ l115 30 635 3 635 2 90 -28 c218 -66 555 -31 635 67 37 46 53 150 38 247 -17
   <div class="modal">
     <div class="m-title">Подключение</div>
     <div class="row" id="rowBroker">
-      <div><b>Брокер</b><small id="stBroker">не подключён</small></div>
+      <div><b>Брокер</b><small id="stBroker">не подключён</small><small id="stBdata"></small></div>
       <div class="rbtns">
         <button class="c-set" onclick="openAppCfg()">Настройки</button>
         <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
@@ -1151,12 +1155,13 @@ function updatePill(){
   var p = document.getElementById('connPill');
   p.className = '';
   if (direct){ p.textContent = 'напрямую'; p.classList.add('direct'); }
+  else if (bleOn && boardAlive()){ p.textContent = 'BLE'; p.classList.add('ble'); }
   else if (cloudUp && boardAlive()){ p.textContent = 'брокер'; p.classList.add('broker'); }
-  else if (bleOn){ p.textContent = 'BLE'; p.classList.add('ble'); }
+  else if (bleOn){ p.textContent = 'BLE'; p.classList.add('ble', 'blink'); }
   else if (cloudUp){ p.textContent = 'брокер'; p.classList.add('blink'); }
   else p.textContent = 'офлайн';
 }
-setInterval(updatePill, 1000);   // мигание и устаревание платы пересматриваем ежесекундно
+setInterval(function(){ updatePill(); if (!document.getElementById('connOverlay').classList.contains('hidden')) connUi(); }, 1000);
 // все относительные запросы автоматически идут на плату (BASE)
 var _wf = window.fetch.bind(window);
 window.fetch = function(u, o){
@@ -1258,55 +1263,26 @@ function vbFitSvg(){
   s.setAttribute('viewBox', (b.x - pad) + ' ' + (b.y - pad) + ' ' +
     (b.width + 2*pad) + ' ' + (b.height + 2*pad));
 }
-var curPage = null;
 function showPage(n, dir){
   window.scrollTo(0, 0);
   localStorage.setItem('carpage', n);
-  document.getElementById('pageBtns').classList.toggle('hidden', n !== 'btns');
-  document.getElementById('pageSvg').classList.toggle('hidden', n !== 'svg');
+  var pb = document.getElementById('pageBtns'), ps = document.getElementById('pageSvg');
+  pb.classList.toggle('hidden', n !== 'btns');
+  ps.classList.toggle('hidden', n !== 'svg');
   document.getElementById('pgBtns').classList.toggle('on', n === 'btns');
   document.getElementById('pgSvg').classList.toggle('on', n === 'svg');
+  if (dir){
+    pb.classList.remove('swipe-r', 'swipe-l'); ps.classList.remove('swipe-r', 'swipe-l');
+    var tgt = (n === 'btns') ? pb : ps;
+    void tgt.offsetWidth;
+    tgt.classList.add(dir > 0 ? 'swipe-r' : 'swipe-l');
+  }
   if (n === 'svg'){
     document.getElementById('pageSvg').style.top =
       document.querySelector('.pills').offsetHeight * 2 + 'px';
     requestAnimationFrame(vbFitSvg);
   }
-  // анимация въезда только при явном переключении страницы
-  if (dir && curPage && curPage !== n){
-    var el = document.getElementById(n === 'btns' ? 'pageBtns' : 'pageSvg');
-    el.classList.remove('swin-l', 'swin-r');
-    void el.offsetWidth;
-    el.classList.add(dir === 'left' ? 'swin-l' : 'swin-r');
-  }
-  curPage = n;
 }
-/* --- свайп влево/вправо: перелистывание Кнопки <-> Схема --- */
-var swX = 0, swY = 0, swT = 0, swOn = false;
-document.addEventListener('touchstart', function(e){
-  swOn = e.touches.length === 1;
-  if (!swOn) return;
-  var el = e.target;
-  // жесты, которые страницы не листают: большой круг пуска, кнопка на схеме,
-  // слайдер прогрева, открытые окна-оверлеи
-  if (el.closest && (el.closest('#bigbtn') || el.closest('#czStart') ||
-      el.closest('input[type=range]') || el.closest('.overlay'))){
-    swOn = false; return;
-  }
-  swX = e.touches[0].clientX; swY = e.touches[0].clientY; swT = Date.now();
-}, {passive:true});
-document.addEventListener('touchend', function(e){
-  if (!swOn) return;
-  swOn = false;
-  var t = e.changedTouches[0];
-  if (!t) return;
-  var dx = t.clientX - swX, dy = t.clientY - swY, dt = Date.now() - swT;
-  if (dt > 600) return;                                // медленный жест — не свайп
-  if (Math.abs(dx) < 70) return;                       // слишком короткий
-  if (Math.abs(dx) < Math.abs(dy) * 1.4) return;       // палец шёл вертикально
-  var dir = dx < 0 ? 'left' : 'right';
-  var cur = document.getElementById('pgBtns').classList.contains('on') ? 'btns' : 'svg';
-  showPage(cur === 'btns' ? 'svg' : 'btns', dir);
-}, {passive:true});
 function svgSync(d){
   var hf = (d.hfs != null) ? d.hfs : d.hfsec;
   var hr = (d.hrs != null) ? d.hrs : d.hrsec;
@@ -1696,7 +1672,7 @@ function connectMqtt(){
       connectTimeout: 6000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; boardMs = Date.now(); updatePill();
+      cloudUp = true; boardMs = 0; updatePill(); connUi();
       mqttC.subscribe(topicBase() + '/state/#');
       mqttC.publish(topicBase() + '/cmd', 'mqtt_now');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
@@ -1747,9 +1723,10 @@ function openConnDlg(){
   document.getElementById('connOverlay').classList.remove('hidden');
 }
 function connUi(){
-  var on = cloudUp;
-  document.getElementById('rowBroker').classList.toggle('on', on);
-  document.getElementById('stBroker').textContent = on ? 'подключён: ' + topicBase() : 'не подключён';
+  var on = cloudUp, live = boardAlive();
+  document.getElementById('rowBroker').classList.toggle('on', on && live);
+  document.getElementById('stBroker').textContent = on ? (live ? 'подключён к плате (через брокер)' : 'подключён к брокеру — плата молчит') : 'не подключён';
+  document.getElementById('stBdata').textContent = on ? (boardMs ? 'данные от платы: ' + Math.round((Date.now() - boardMs) / 1000) + ' с назад' : 'данных от платы ещё не было') : '';
   document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
 }
 function toggleBroker(){
@@ -1911,7 +1888,7 @@ function bleDisconnect(){
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
-  document.getElementById('stBle').textContent = bleOn ? 'подключён' : (bleHint || 'не подключён');
+  document.getElementById('stBle').textContent = bleOn ? (boardAlive() ? 'подключён — данные идут' : 'подключён, данных не видно') : (bleHint || 'не подключён');
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
 /* --- AP основной платы: кнопка-тумблер --- */
@@ -2364,6 +2341,53 @@ setInterval(function(){
   updatePill(); bleUi();
   if (bleWant) setTimeout(bleAuto, 2000);
 }, 2000);
+
+/* --- свайп-перелистывание: Кнопки <-> Схема --- */
+var swX = 0, swY = 0, swT = 0, swOk = false;
+document.addEventListener('touchstart', function(e){
+  if (e.touches.length !== 1) return;
+  var t = e.target.closest('#bigbtn') || e.target.closest('#czStart') ||
+          e.target.closest('input[type=range]') || e.target.closest('.overlay:not(.hidden)');
+  if (t){ swOk = false; return; }
+  swX = e.touches[0].clientX; swY = e.touches[0].clientY;
+  swT = Date.now(); swOk = true;
+}, {passive: true});
+document.addEventListener('touchend', function(e){
+  if (!swOk) return;
+  swOk = false;
+  var t = e.changedTouches[0];
+  if (!t) return;
+  var dx = t.clientX - swX, dy = t.clientY - swY, dt = Date.now() - swT;
+  if (dt > 600) return;                       // медленное ведение — не свайп
+  if (Math.abs(dx) < 70) return;              // короткое смещение — тап
+  if (Math.abs(dy) > Math.abs(dx) / 1.4) return;  // вертикаль доминирует — прокрутка
+  var toBtns = document.getElementById('pageBtns').classList.contains('hidden');
+  showPage(toBtns ? 'btns' : 'svg', dx < 0 ? 1 : -1);
+});
+
+/* --- ярлыки: команда из долгого нажатия по иконке приложения --- */
+var pendAct = null, pendAge = 0;
+try {
+  var _act = new URLSearchParams(location.search).get('action');
+  if (_act && ['lockopen', 'lockclose', 'start', 'radio', 'trunk'].indexOf(_act) >= 0) pendAct = _act;
+} catch(e){}
+function pendTick(){
+  if (!pendAct) return;
+  pendAge++;
+  if (!boardAlive()){
+    if (pendAge > 20){
+      pendAct = null;
+      document.getElementById('ack').textContent = 'Нет связи — команда из ярлыка не отправлена';
+    }
+    return;
+  }
+  var u = {lockopen: '/lockopen?dur=0', lockclose: '/lockclose?dur=0',
+           radio: '/radio', trunk: '/trunk'}[pendAct];
+  if (pendAct === 'start') u = ign ? '/stop' : '/start';
+  pendAct = null;
+  if (u) cmd(u);
+}
+setInterval(pendTick, 1000);
 </script>
 <script>
 if ('serviceWorker' in navigator) {
