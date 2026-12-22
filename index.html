@@ -1131,7 +1131,12 @@ function saveCfg(){ localStorage.setItem('carapp', JSON.stringify(cfg)); }
 function topicBase(){ return (cfg.user || 'user_x') + '/' + (cfg.car || 'rio'); }
 function mqttSend(u){ if (mqttC && mqttC.connected) mqttC.publish(topicBase() + '/cmd', u.substring(1)); }
 function rawSend(u){
-  if (direct) fetch(BASE + u).catch(function(){ setDirect(false); if (bleOn) bleSend(u); });
+  if (direct){
+    var ac = ('AbortController' in window) ? new AbortController() : null;
+    var ao = ac ? {signal: ac.signal} : {};
+    if (ac) setTimeout(function(){ ac.abort(); }, 3000);
+    fetch(BASE + u, ao).catch(function(){ setDirect(false); if (bleOn) bleSend(u); });
+  }
   else if (bleOn) bleSend(u);
   else if (cloudUp) mqttSend(u);
 }
@@ -1179,7 +1184,10 @@ function lockCmd(u){
 }
 function cmd(u){
   if (direct){
-    fetch(BASE + u).then(function(r){return r.text()})
+    var ac = ('AbortController' in window) ? new AbortController() : null;
+    var ao = ac ? {signal: ac.signal} : {};
+    if (ac) setTimeout(function(){ ac.abort(); }, 3000);
+    fetch(BASE + u, ao).then(function(r){return r.text()})
       .then(function(t){
         var err = (t.indexOf('не ответила') >= 0 || t.indexOf('не пришёл') >= 0 ||
                    t.indexOf('ERR') >= 0 || t.indexOf('Плохой') >= 0);
@@ -1581,10 +1589,16 @@ function applyState(d){
 }
 function refresh(){
   if (direct){
-    fetch('/status', {cache:'no-store'})
+    var rc = ('AbortController' in window) ? new AbortController() : null;
+    var ro = {cache:'no-store'};
+    if (rc){
+      ro.signal = rc.signal;
+      setTimeout(function(){ rc.abort(); }, 2500);
+    }
+    fetch('/status', ro)
       .then(function(r){ return r.json(); })
       .then(function(d){ applyState(d); })
-      .catch(function(){});
+      .catch(function(){ setDirect(false); });   // HTTP не дождались — переводим в BLE/брокер
   } else if (lastState){
     applyState(lastState);
   }
@@ -1600,7 +1614,14 @@ function probeDirect(){
     setTimeout(function(){ ctrl.abort(); }, 1500);
   }
   fetch(BASE + '/status', opts)
-    .then(function(r){ setDirect(!!r.ok); if (r.ok) refresh(); })
+    .then(function(r){
+      if (!r.ok){ setDirect(false); return; }
+      r.json().then(function(d){
+        // засчитываем только настоящий ответ платы, а не чужую страницу с кодом 200
+        setDirect(!!(d && ('t1' in d || 't2' in d || 'lock' in d || 'ign' in d)));
+        if (direct && d) applyState(d);
+      }).catch(function(){ setDirect(false); });
+    })
     .catch(function(){ setDirect(false); });
 }
 function setDirect(v){
@@ -1703,10 +1724,7 @@ var BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     BLE_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e',   // запись: команды
     BLE_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // уведомления: state/all
 function bleSend(u){
-  if (!bleOn || !bleWr) return;
-  var d = new TextEncoder().encode(u.substring(1) + '\n');
-  if (d.length > 512) d = d.subarray(0, 512);
-  bleWr.writeValue(d).catch(function(){});
+  bleSendRaw(u.substring(1));   // через общую очередь rawQ: команды не конфликтуют с записями настроек
 }
 function blePump(){
   var nl;
@@ -1717,7 +1735,7 @@ function blePump(){
     if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
     var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
     if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
-      lastState = j; if (j.rssi) cfgRssi = j.rssi; if (!direct) applyState(j); if (cfgCur==='pke') cfgRssiUi();
+      lastState = j; boardMs = Date.now(); if (j.rssi) cfgRssi = j.rssi; applyState(j); if (cfgCur==='pke') cfgRssiUi();
       continue;
     }
     // краткий JSON моста: мержим его поля в последнее полное состояние
@@ -1729,7 +1747,7 @@ function blePump(){
     if ('warm' in j) s.gen = j.warm;
     if ('low' in j || 'park' in j || 'hz' in j)
       s.light = (j.low ? 1 : 0) | (j.park ? 2 : 0) | (j.hz ? 4 : 0);
-    lastState = s; if (!direct) applyState(s);
+    lastState = s; boardMs = Date.now(); applyState(s);
   }
 }
 function bleFail(d){                    // чистка без забывания: разрешение телефона сохраняется
