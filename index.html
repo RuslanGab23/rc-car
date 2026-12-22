@@ -988,6 +988,7 @@ l115 30 635 3 635 2 90 -28 c218 -66 555 -31 635 67 37 46 53 150 38 247 -17
 <rect x="459" y="216" width="110" height="42" fill="transparent" pointer-events="all"/>
 <text id="svWarmT" x="514" y="244" text-anchor="middle" font-size="15" font-weight="700" fill="#26c6da"></text>
 </g>
+<text id="svRoffT" x="421.6" y="268" text-anchor="middle" font-size="14" font-weight="700" fill="#fdd835" style="display:none"></text>
 </svg>
 </div>
 
@@ -1565,6 +1566,12 @@ function applyState(d){
         document.getElementById('roffLeft').textContent = fmt(d.rOff);
         ro.classList.remove('hidden');
       } else ro.classList.add('hidden');
+
+      var roSvg = document.getElementById('svRoffT');
+      if (d.rOff && d.rOff > 0) {
+        roSvg.textContent = fmt(d.rOff);
+        roSvg.style.display = '';
+      } else roSvg.style.display = 'none';
 
       var rs = document.getElementById('runst');
       if (d.autoSt >= 1 && d.autoSt <= 3) {
