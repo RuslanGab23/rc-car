@@ -249,6 +249,11 @@ input[type=range].heat::-moz-range-thumb{
 .glass .tmt{opacity:0;transition:opacity .15s}
 .glass.on .tmt{opacity:1}
 #carArt{pointer-events:none}
+/* --- анимация въезда страницы при свайпе --- */
+.swin-l{animation:swL .18s ease-out}
+.swin-r{animation:swR .18s ease-out}
+@keyframes swL{from{opacity:0;transform:translateX(38px)}to{opacity:1;transform:none}}
+@keyframes swR{from{opacity:0;transform:translateX(-38px)}to{opacity:1;transform:none}}
 @keyframes hazFlash{0%,49%{opacity:1}50%,100%{opacity:.12}}
 .hzflash .ic{animation:hazFlash .5s steps(1) infinite}
 </style>
@@ -1118,9 +1123,9 @@ var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.h
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
 var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWant = false;
+var bleDataMs = 0, bleHint = '';      // сторож живых данных и подсказка в stBle
+bleWant = localStorage.getItem('bleWant') === '1';   // желание автоподключения переживает перезагрузку страницы
 var bleHadSession = false;   // трогали ли BLE в этой странице (сброс при перезагрузке)
-var bleDataMs = 0;      // время последнего живого пакета от платы по BLE
-var bleConnectMs = 0;   // когда установилось «подключено» (для сторожа фантома)
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
@@ -1253,7 +1258,8 @@ function vbFitSvg(){
   s.setAttribute('viewBox', (b.x - pad) + ' ' + (b.y - pad) + ' ' +
     (b.width + 2*pad) + ' ' + (b.height + 2*pad));
 }
-function showPage(n){
+var curPage = null;
+function showPage(n, dir){
   window.scrollTo(0, 0);
   localStorage.setItem('carpage', n);
   document.getElementById('pageBtns').classList.toggle('hidden', n !== 'btns');
@@ -1265,7 +1271,42 @@ function showPage(n){
       document.querySelector('.pills').offsetHeight * 2 + 'px';
     requestAnimationFrame(vbFitSvg);
   }
+  // анимация въезда только при явном переключении страницы
+  if (dir && curPage && curPage !== n){
+    var el = document.getElementById(n === 'btns' ? 'pageBtns' : 'pageSvg');
+    el.classList.remove('swin-l', 'swin-r');
+    void el.offsetWidth;
+    el.classList.add(dir === 'left' ? 'swin-l' : 'swin-r');
+  }
+  curPage = n;
 }
+/* --- свайп влево/вправо: перелистывание Кнопки <-> Схема --- */
+var swX = 0, swY = 0, swT = 0, swOn = false;
+document.addEventListener('touchstart', function(e){
+  swOn = e.touches.length === 1;
+  if (!swOn) return;
+  var el = e.target;
+  // жесты, которые страницы не листают: большой круг пуска, кнопка на схеме,
+  // слайдер прогрева, открытые окна-оверлеи
+  if (el.closest && (el.closest('#bigbtn') || el.closest('#czStart') ||
+      el.closest('input[type=range]') || el.closest('.overlay'))){
+    swOn = false; return;
+  }
+  swX = e.touches[0].clientX; swY = e.touches[0].clientY; swT = Date.now();
+}, {passive:true});
+document.addEventListener('touchend', function(e){
+  if (!swOn) return;
+  swOn = false;
+  var t = e.changedTouches[0];
+  if (!t) return;
+  var dx = t.clientX - swX, dy = t.clientY - swY, dt = Date.now() - swT;
+  if (dt > 600) return;                                // медленный жест — не свайп
+  if (Math.abs(dx) < 70) return;                       // слишком короткий
+  if (Math.abs(dx) < Math.abs(dy) * 1.4) return;       // палец шёл вертикально
+  var dir = dx < 0 ? 'left' : 'right';
+  var cur = document.getElementById('pgBtns').classList.contains('on') ? 'btns' : 'svg';
+  showPage(cur === 'btns' ? 'svg' : 'btns', dir);
+}, {passive:true});
 function svgSync(d){
   var hf = (d.hfs != null) ? d.hfs : d.hfsec;
   var hr = (d.hrs != null) ? d.hrs : d.hrsec;
@@ -1729,12 +1770,12 @@ function bleSend(u){
   bleSendRaw(u.substring(1));   // через общую очередь rawQ: команды не конфликтуют с записями настроек
 }
 function blePump(){
+  bleDataMs = Date.now();               // живые данные — сброс сторожа
   var nl;
   while ((nl = bleBuf.indexOf('\n')) >= 0){
     var line = bleBuf.substring(0, nl).replace(/\r/g, '');
     bleBuf = bleBuf.substring(nl + 1);
     if (!line) continue;
-    bleDataMs = Date.now();   // живой байт от платы — сторож утихомирен
     if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
     var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
     if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
@@ -1760,17 +1801,19 @@ function bleFail(d){                    // чистка без забывани�
 function bleAttach(d){
   bleDev = d;
   bleHadSession = true;                 // в этой странице сеанс уже был (сброс — перезагрузкой)
-  bleDataMs = 0; bleConnectMs = Date.now();
-  rawQ = Promise.resolve();             // свежая очередь команд на новое подключение
-  // обработчик разрыва вешаем ДО connect и один раз на объект устройства
-  d.addEventListener('gattserverdisconnected', function(){
-    bleOn = false; bleC = null; bleWr = null; bleDataMs = 0; rawQ = Promise.resolve(); updatePill(); bleUi();
-    try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
-  });
+  if (!d.__bleLst){                    // обработчик разрыва — ровно один на объект устройства
+    d.__bleLst = true;
+    d.addEventListener('gattserverdisconnected', function(){
+      bleOn = false; bleC = null; bleWr = null; bleDataMs = 0; updatePill(); bleUi();
+      try { d.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
+      if (bleWant) setTimeout(bleAuto, 1500);   // быстрый ретрай после разрыва
+    });
+  }
   return new Promise(function(resolve, reject){
     var dead = false;
     var t = setTimeout(function(){      // сторож: зависший GATT не ждём вечно
-      dead = true; bleFail(d);
+      dead = true;
+      try { d.gatt.disconnect(); } catch(e1){}
       reject(new Error('gatt timeout'));
     }, 12000);
     var att = 0;                        // после разрыва стек телефона доигрывает teardown —
@@ -1792,7 +1835,7 @@ function bleAttach(d){
       }).then(function(){
         if (dead) return;
         clearTimeout(t);
-        bleOn = true; bleConnectMs = Date.now(); bleDataMs = 0; updatePill(); bleUi();
+        bleOn = true; bleDataMs = Date.now(); bleHint = ''; rawQ = Promise.resolve(); updatePill(); bleUi();
         localStorage.setItem('bleWant','1');
         try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
         if (lastState) applyState(lastState);
@@ -1800,7 +1843,9 @@ function bleAttach(d){
       }, function(e){
         if (dead) return;
         if (att < 3){ setTimeout(tryConnect, 1200); return; }
-        clearTimeout(t); bleFail(d); reject(e);
+        clearTimeout(t);
+        try { d.gatt.disconnect(); } catch(e2){}
+        reject(e);
       });
     }
     setTimeout(tryConnect, 400);
@@ -1821,10 +1866,14 @@ function bleConnect(){
           bleAttach(ds[0]).catch(function(e){
             document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
           });
-        } else askDevice();
+        } else {
+          bleHint = 'Chrome не сохранил доступ к плате — выберите её заново'; bleUi();
+          askDevice();
+        }
       }).catch(function(){ askDevice(); });
       return;
     }
+    bleHint = 'Chrome не поддерживает сохранение устройств — выберите плату заново'; bleUi();
     askDevice();
   }
   if (bleDev){                          // объект после ручного «Отключить» — самый быстрый путь
@@ -1858,12 +1907,11 @@ function bleDisconnect(){
   try { if (bleC) bleC.disconnect(); } catch(e){}
   if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
   bleC = null; bleWr = null; bleBuf = '';
-  bleDataMs = 0; bleConnectMs = 0; rawQ = Promise.resolve();
   updatePill(); bleUi();
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
-  document.getElementById('stBle').textContent = bleOn ? 'подключён' : 'не подключён';
+  document.getElementById('stBle').textContent = bleOn ? 'подключён' : (bleHint || 'не подключён');
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
 /* --- AP основной платы: кнопка-тумблер --- */
@@ -2272,49 +2320,50 @@ document.addEventListener('visibilitychange', function(){
 });
 mqttAuto();   // подключение при открытии
 
-/* --- сторож BLE: верим только живым данным, а не слову «подключено» ---
-   Плата шлёт состояние каждые 0,5 с. Если статус «подключено», а данных
-   нет 6 секунд (12 пропущенных пакетов) — связь ложная (так ведёт себя
-   стек Chrome при выключенном Bluetooth): рвём её и сообщаем честно. */
-var blePhantomBusy = false;
-function bleWatchdog(){
-  if (!bleOn || blePhantomBusy) return;
-  var silent = bleDataMs ? (Date.now() - bleDataMs) : (Date.now() - bleConnectMs);
-  if (silent <= 6000) return;
-  blePhantomBusy = true;
-  try { if (bleC) bleC.disconnect(); } catch(e){}
-  if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
-  bleOn = false; bleC = null; bleWr = null; bleBuf = '';
-  bleDataMs = 0; bleConnectMs = 0;
-  rawQ = Promise.resolve();   // застрявшие команды не выстрелят после переподключения
-  updatePill(); bleUi();
-  var el = document.getElementById('stBle');
-  if (el) el.textContent = 'нет данных от платы — нажмите «Подключить»';
-  setTimeout(function(){ blePhantomBusy = false; bleAuto(); }, 800);
-}
-setInterval(bleWatchdog, 2000);
-
 /* --- автоподключение: BLE (повторы, пока не подключится) --- */
-var bleAutoBusy = false;
+var bleAutoBusy = false, bleAutoT0 = 0;
 function bleAuto(){
-  if (bleAutoBusy || bleOn) return;
-  if (!bleWant || document.hidden) return;
-  if (!('bluetooth' in navigator) || !navigator.bluetooth.getDevices) return;
-  bleAutoBusy = true;
-  function viaDev(d){
-    bleAttach(d).then(function(){ bleAutoBusy = false; },
-                      function(){ bleFail(d); bleAutoBusy = false; });
+  if (bleOn || !bleWant || document.hidden) return;
+  if (bleAutoBusy){                              // страховка: зависшая попытка дольше 15 с — сброс
+    if (Date.now() - bleAutoT0 > 15000) bleAutoBusy = false;
+    else return;
   }
-  if (bleDev){ viaDev(bleDev); return; }
+  if (!('bluetooth' in navigator)) return;
+  bleAutoT0 = Date.now();
+  function viaDev(d){
+    // при неудаче bleDev СОХРАНЯЕМ: следующий ретрай пойдёт по нему без жеста пользователя
+    bleAttach(d).then(function(){ bleAutoBusy = false; },
+                      function(){ bleAutoBusy = false; });
+  }
+  if (bleDev){ bleAutoBusy = true; viaDev(bleDev); return; }
+  if (!navigator.bluetooth.getDevices){
+    bleHint = 'Chrome не сохранил доступ к плате — нажмите Подключить'; bleUi();
+    return;
+  }
+  bleAutoBusy = true;
   navigator.bluetooth.getDevices().then(function(ds){
-    if (ds.length) viaDev(ds[0]); else bleAutoBusy = false;
+    if (ds.length) viaDev(ds[0]);
+    else {
+      bleAutoBusy = false;
+      bleHint = 'Chrome не сохранил доступ к плате — нажмите Подключить'; bleUi();
+    }
   }).catch(function(){ bleAutoBusy = false; });
 }
-setInterval(bleAuto, 10000);
+setInterval(bleAuto, 5000);
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden) bleAuto();
 });
 bleAuto();   // подключение при открытии, если раньше подключались
+/* --- сторож живых данных: фантомное «подключено» рвём при тишине 6 с --- */
+setInterval(function(){
+  if (!bleOn || !bleDataMs) return;
+  if (Date.now() - bleDataMs <= 6000) return;
+  bleOn = false; bleC = null; bleWr = null; bleDataMs = 0;
+  try { if (bleDev) bleDev.gatt.disconnect(); } catch(e){}
+  bleHint = 'нет данных от платы — переподключаюсь…';
+  updatePill(); bleUi();
+  if (bleWant) setTimeout(bleAuto, 2000);
+}, 2000);
 </script>
 <script>
 if ('serviceWorker' in navigator) {
