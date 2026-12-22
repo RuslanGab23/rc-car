@@ -1203,7 +1203,8 @@ function cmd(u){
     fetch(BASE + u, ao).then(function(r){return r.text()})
       .then(function(t){
         var err = (t.indexOf('не ответила') >= 0 || t.indexOf('не пришёл') >= 0 ||
-                   t.indexOf('ERR') >= 0 || t.indexOf('Плохой') >= 0);
+                   t.indexOf('ERR') >= 0 || t.indexOf('Плохой') >= 0 ||
+                   t.indexOf('Not found') >= 0);
         document.getElementById('ack').textContent = err ? t : '';
         refresh();
       })
