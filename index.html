@@ -1119,6 +1119,8 @@ var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
 var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWant = false;
 var bleHadSession = false;   // трогали ли BLE в этой странице (сброс при перезагрузке)
+var bleDataMs = 0;      // время последнего живого пакета от платы по BLE
+var bleConnectMs = 0;   // когда установилось «подключено» (для сторожа фантома)
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
@@ -1732,6 +1734,7 @@ function blePump(){
     var line = bleBuf.substring(0, nl).replace(/\r/g, '');
     bleBuf = bleBuf.substring(nl + 1);
     if (!line) continue;
+    bleDataMs = Date.now();   // живой байт от платы — сторож утихомирен
     if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
     var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
     if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
@@ -1757,9 +1760,11 @@ function bleFail(d){                    // чистка без забывани�
 function bleAttach(d){
   bleDev = d;
   bleHadSession = true;                 // в этой странице сеанс уже был (сброс — перезагрузкой)
+  bleDataMs = 0; bleConnectMs = Date.now();
+  rawQ = Promise.resolve();             // свежая очередь команд на новое подключение
   // обработчик разрыва вешаем ДО connect и один раз на объект устройства
   d.addEventListener('gattserverdisconnected', function(){
-    bleOn = false; bleC = null; bleWr = null; updatePill(); bleUi();
+    bleOn = false; bleC = null; bleWr = null; bleDataMs = 0; rawQ = Promise.resolve(); updatePill(); bleUi();
     try { bleDev.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
   });
   return new Promise(function(resolve, reject){
@@ -1787,7 +1792,7 @@ function bleAttach(d){
       }).then(function(){
         if (dead) return;
         clearTimeout(t);
-        bleOn = true; updatePill(); bleUi();
+        bleOn = true; bleConnectMs = Date.now(); bleDataMs = 0; updatePill(); bleUi();
         localStorage.setItem('bleWant','1');
         try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
         if (lastState) applyState(lastState);
@@ -1853,6 +1858,7 @@ function bleDisconnect(){
   try { if (bleC) bleC.disconnect(); } catch(e){}
   if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
   bleC = null; bleWr = null; bleBuf = '';
+  bleDataMs = 0; bleConnectMs = 0; rawQ = Promise.resolve();
   updatePill(); bleUi();
 }
 function bleUi(){
@@ -2265,6 +2271,28 @@ document.addEventListener('visibilitychange', function(){
   if (!document.hidden) mqttAuto();
 });
 mqttAuto();   // подключение при открытии
+
+/* --- сторож BLE: верим только живым данным, а не слову «подключено» ---
+   Плата шлёт состояние каждые 0,5 с. Если статус «подключено», а данных
+   нет 6 секунд (12 пропущенных пакетов) — связь ложная (так ведёт себя
+   стек Chrome при выключенном Bluetooth): рвём её и сообщаем честно. */
+var blePhantomBusy = false;
+function bleWatchdog(){
+  if (!bleOn || blePhantomBusy) return;
+  var silent = bleDataMs ? (Date.now() - bleDataMs) : (Date.now() - bleConnectMs);
+  if (silent <= 6000) return;
+  blePhantomBusy = true;
+  try { if (bleC) bleC.disconnect(); } catch(e){}
+  if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
+  bleOn = false; bleC = null; bleWr = null; bleBuf = '';
+  bleDataMs = 0; bleConnectMs = 0;
+  rawQ = Promise.resolve();   // застрявшие команды не выстрелят после переподключения
+  updatePill(); bleUi();
+  var el = document.getElementById('stBle');
+  if (el) el.textContent = 'нет данных от платы — нажмите «Подключить»';
+  setTimeout(function(){ blePhantomBusy = false; bleAuto(); }, 800);
+}
+setInterval(bleWatchdog, 2000);
 
 /* --- автоподключение: BLE (повторы, пока не подключится) --- */
 var bleAutoBusy = false;
