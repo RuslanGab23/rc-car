@@ -21,5 +21,12 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {"name": "Открыть машину", "short_name": "Открыть", "url": "./index.html?action=lockopen", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Закрыть машину", "short_name": "Закрыть", "url": "./index.html?action=lockclose", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Запуск", "short_name": "Запуск", "url": "./index.html?action=start", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Магнитола", "short_name": "Магнитола", "url": "./index.html?action=radio", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Багажник", "short_name": "Багажник", "url": "./index.html?action=trunk", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
   ]
 }
