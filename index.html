@@ -285,7 +285,7 @@ input[type=range].heat::-moz-range-thumb{
 </style>
 </head>
 <body>
-<div id="verTag">v72</div>
+<div id="verTag">v73</div>
 <div class="wrap">
 
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
@@ -2352,6 +2352,24 @@ function pendTick(){
   if (u) cmd(u);
 }
 setInterval(pendTick, 1000);
+</script>
+<script>
+/* --- самопроверка версии: если кэш выдал старый файл — чистим кэш и перезагружаемся --- */
+(function(){
+  var VER = 'v73';
+  fetch(location.pathname.split('/').pop() + '?_v=' + VER, {cache:'no-store'})
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var m = t.match(/id="verTag">([^<]+)</);
+      if (m && m[1] !== VER){
+        if (window.caches && caches.keys){
+          caches.keys().then(function(ks){
+            return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+          }).then(function(){ location.reload(); });
+        } else { location.reload(); }
+      }
+    }).catch(function(){});
+})();
 </script>
 <script>
 if ('serviceWorker' in navigator) {
