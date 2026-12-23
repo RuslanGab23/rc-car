@@ -42,6 +42,11 @@ h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#38bdf8;text-align:c
   justify-content:center;gap:6px;flex-direction:column}
 .btn svg{width:17px;height:17px;flex:none}
 .btn .sub{font-size:.8em;font-weight:600;color:inherit;opacity:.85;min-height:1em}
+/* Подогрев: подпись спокойная, статус (таймер/проценты) жёлтым */
+#seat1 > div:first-child, #seat2 > div:first-child { font-weight:400; }
+#steer { font-weight:400; }
+#steer .sub { font-weight:600; }
+#seat1t,#seat2t,#steert { color:#fdd835; opacity:1; }
 .btn:hover{border-color:var(--blue);background:#20203a}
 .btn:active{transform:scale(.96)}
 .btn.teal.on{border-color:var(--teal);background:#123c42;color:var(--teal)}
@@ -2069,7 +2074,7 @@ var CFGF={
   F('waBeam','Авто: только с ближним','cb'),
   F('waHold','Авто: порог удержания, мс',100,10000,100),
   F('waMs','Авто: длительность, мс',100,10000,100),
-  F('fogSrc','ЗПТФ от',1,2,1,['ближний','габариты'])],
+  F('fogSrc','ЗПТФ от',1,2,1,['—','ближний','габариты'])],
  sig:[
   F('alTrunk','Вспышки при багажнике',0,3,1,FLASH),
   F('alOpen','Вспышки при открытии',0,3,1,FLASH),
@@ -2110,7 +2115,7 @@ var CFGF={
   F('aw2','Окно запуска по уровню: бесключевой','cb'),
   F('aw3','Окно запуска по уровню: пульт','cb'),
   F('aw4','Окно запуска по уровню: физический','cb'),
-  F('prLight','Свет \u00abпосле поездки\u00bb, с',0,300,5),
+  F('prLight','Свет после поездки, с',0,300,5),
   F('flM','Вспышки при откр/закр',0,1,1,['аварийка','ближний+габариты'])]
 };
 
@@ -2336,11 +2341,14 @@ function bleAuto(){
 }
 setInterval(bleAuto, 5000);
 document.addEventListener('visibilitychange', function(){
-  if (!document.hidden) bleAuto();
+  if (document.hidden) return;
+  bleWatchdog();   // фантом рвём сразу после пробуждения, не дожидаясь тика
+  bleAuto();
+  refresh();       // если телефон вернулся в зону Wi-Fi платы — сразу ловим direct
 });
 bleAuto();   // подключение при открытии, если раньше подключались
 /* --- сторож живых данных: фантомное «подключено» рвём при тишине 6 с --- */
-setInterval(function(){
+function bleWatchdog(){
   if (!bleOn || !bleDataMs) return;
   if (Date.now() - bleDataMs <= 6000) return;
   bleOn = false; bleC = null; bleWr = null; bleDataMs = 0;
@@ -2348,7 +2356,8 @@ setInterval(function(){
   bleHint = 'нет данных от платы — переподключаюсь…';
   updatePill(); bleUi();
   if (bleWant) setTimeout(bleAuto, 2000);
-}, 2000);
+}
+setInterval(bleWatchdog, 2000);
 
 /* --- свайп-перелистывание: Кнопки <-> Схема --- */
 var swX = 0, swY = 0, swT = 0, swOk = false;
