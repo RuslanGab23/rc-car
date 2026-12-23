@@ -281,15 +281,16 @@ input[type=range].heat::-moz-range-thumb{
 .cz.whl.on circle,.cz.whl.on rect{fill:rgba(255,167,38,.30) !important;stroke:#ffb74d !important}
 .cz.s1.on .ic,.cz.s2.on .ic,.cz.whl.on .ic{stroke:#ffe0b2 !important}
 .cz.s1.on .icf,.cz.s2.on .icf,.cz.whl.on .icf{fill:#ffe0b2 !important}
+#verTag{position:fixed;bottom:4px;left:6px;font-size:.68em;color:#5a6480;z-index:31;pointer-events:none;opacity:.8}
 </style>
 </head>
 <body>
+<div id="verTag">v69</div>
 <div class="wrap">
 
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
 <div id="connPill">офлайн</div>
 <div id="voltPill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg><span id="vbat">—</span>V</div>
-<div id="verTag" style="position:fixed;bottom:6px;left:10px;z-index:31;font-size:10px;color:#6a6a8a;pointer-events:none;opacity:.8">v68</div>
 <div id="pageBtns">
 
 <button id="bigbtn" class="bigbtn" title="Короткое нажатие: прогрев/всё выкл. Удержание: выкл. только зажигание">
@@ -998,8 +999,8 @@ l115 30 635 3 635 2 90 -28 c218 -66 555 -31 635 67 37 46 53 150 38 247 -17
 <g id="czWind" class="cz glass" onclick="defrost(1)" transform="translate(-4.3,-37.0)"><g class="zin"><rect x="385.25" y="310.75" width="265.5" height="41.5" rx="20.75"/><g class="ic" transform="translate(518,331.5)"><path class="ic" d="M-11,-8 L-8.5,6 a8.5,4.5 0 0 0 17,0 L11,-8"/><path class="ic" d="M-4.5,-3 c-1.2,3 1.2,4 0,7"/><path class="ic" d="M0,-3.5 c-1.2,3 1.2,4 0,7.5"/><path class="ic" d="M4.5,-3 c-1.2,3 1.2,4 0,7"/></g><text id="svDfrFt" class="tmt" x="518" y="341" text-anchor="middle"></text></g></g></g>
 <g id="czRear" class="cz glass" onclick="defrost(2)" transform="translate(-8.7,6.9)"><g class="zin"><rect x="407" y="708" width="230" height="51" rx="25.5"/><g class="ic" transform="translate(522,733.5)"><rect class="ic" x="-10" y="-7" width="20" height="14" rx="4"/><path class="ic" d="M-4.5,-3.5 c-1.2,2.5 1.2,3.5 0,7"/><path class="ic" d="M0,-3.5 c-1.2,2.5 1.2,3.5 0,7"/><path class="ic" d="M4.5,-3.5 c-1.2,2.5 1.2,3.5 0,7"/></g><text id="svDfrRt" class="tmt" x="522" y="743" text-anchor="middle"></text></g></g></g>
 <g id="czTrunk" class="cz trk"  onclick="cmd('/trunk')" transform="translate(-42.5,60.7)"><g class="zin"><rect x="466.3" y="817.95" width="179.4" height="49.3" rx="10"/><g class="ic" transform="translate(556.0,842.6)"><path class="ic" d="M-10,4 h-2 v-5 l2.5,-4 h10 l3.5,4 v5 h-2"/><circle class="ic" cx="-6" cy="4" r="1.4"/><circle class="ic" cx="4.5" cy="4" r="1.4"/><path class="ic" d="M5,-5 l2.5,-4"/></g></g></g></g>
-<g id="czSeat1" class="cz s1" onclick="openHeat(1)" transform="translate(33.7,-22.7)"><g class="zin"><rect x="361.6" y="451.94" width="83.8" height="87.92" rx="41.9"/><g class="ic" transform="translate(403.5,495.9)"><text class="pct" id="svSeat1t" text-anchor="middle" dy="4" fill="#ffa726" style="font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" fill="#ffa726" style="font-weight:400">ВОДИТЕЛЬ</text></g><text id="svSeat1m" class="tmt" x="403.5" y="560" text-anchor="middle"></text></g></g></g>
-<g id="czSeat2" class="cz s2" onclick="openHeat(2)" transform="translate(-22.1,-25.4)"><g class="zin"><rect x="569.6" y="454.12" width="82.8" height="87.36" rx="41.4"/><g class="ic" transform="translate(611.0,497.8)"><text class="pct" id="svSeat2t" text-anchor="middle" dy="4" fill="#ffa726" style="font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" fill="#ffa726" style="font-weight:400">ПАССАЖИР</text></g><text id="svSeat2m" class="tmt" x="611.0" y="560" text-anchor="middle"></text></g></g></g>
+<g id="czSeat1" class="cz s1" onclick="openHeat(1)" transform="translate(33.7,-22.7)"><g class="zin"><rect x="361.6" y="451.94" width="83.8" height="87.92" rx="41.9"/><g class="ic" transform="translate(403.5,495.9)"><text class="pct" id="svSeat1t" text-anchor="middle" dy="4" style="fill:#ffa726;font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" style="fill:#ffa726;font-weight:400">ВОДИТЕЛЬ</text></g><text id="svSeat1m" class="tmt" x="403.5" y="560" text-anchor="middle"></text></g></g></g>
+<g id="czSeat2" class="cz s2" onclick="openHeat(2)" transform="translate(-22.1,-25.4)"><g class="zin"><rect x="569.6" y="454.12" width="82.8" height="87.36" rx="41.4"/><g class="ic" transform="translate(611.0,497.8)"><text class="pct" id="svSeat2t" text-anchor="middle" dy="4" style="fill:#ffa726;font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" style="fill:#ffa726;font-weight:400">ПАССАЖИР</text></g><text id="svSeat2m" class="tmt" x="611.0" y="560" text-anchor="middle"></text></g></g></g>
 <g id="czSteer" class="cz whl" onclick="openHeat(3)" transform="translate(448.5,415.1) scale(0.90) translate(-448.5,-415.1) translate(-10.3,-65.2)"><g class="zin"><rect x="402.65" y="386.9" width="91.7" height="56.4" rx="28.2"/><g class="ic" transform="translate(448.5,415.1)"><circle class="ic" r="9"/><circle class="ic" r="2.6"/><path class="ic" d="M-8.7,-2.5 h17.4 M0,2.6 V9"/></g><text id="svSteert" class="tmt" x="448.5" y="469.1" text-anchor="middle"></text></g></g></g>
 <g id="czRadio" class="cz rd"  onclick="cmd('/radio')" transform="translate(-258.1,-344.5)"><g class="zin"><rect x="642.3" y="562.7" width="74.8" height="37.4" rx="10"/><g class="ic" transform="translate(679.7,581.4)"><rect class="ic" x="-10" y="-7" width="20" height="14" rx="3"/><circle class="ic" cx="-4" cy="0" r="3"/><path class="ic" d="M3,-2 h5 M3,2 h5"/></g></g></g></g>
 <g id="czIgn" class="cz ig"  onclick="cmd('/ign')" transform="translate(-73.3,-420.8)"><g class="zin"><rect x="642.3" y="638.7" width="74.8" height="37.4" rx="10"/><g class="ic" transform="translate(679.7,657.4)"><path class="icf" d="M3,-12 L-7,2 H-1 L-3,12 L7,-2 H1 Z"/></g></g></g></g>
@@ -1149,10 +1150,7 @@ var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если ф�
 var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
-var bleOn = false, bleC = null, bleDev = null, bleWr = null, bleBuf = '', bleWant = false;
-var bleDataMs = 0, bleHint = '';      // сторож живых данных и подсказка в stBle
-bleWant = localStorage.getItem('bleWant') === '1';   // желание автоподключения переживает перезагрузку страницы
-var bleHadSession = false;   // трогали ли BLE в этой странице (сброс при перезагрузке)
+var bleOn = false, bleC = null, bleWr = null, bleBuf = '';   // простое BLE: только ручное подключение
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
@@ -1353,20 +1351,18 @@ function svgSync(d){
   var p3 = d.steer || 0, s3 = d.stsec || 0;
   document.getElementById('svSteert').textContent =
     p3 > 0 ? (p3 + '%' + (s3 > 0 ? ' · ' + fmt(s3) : '')) : '';
-  /* цвета зон подогрева на схеме — тройной путь: style + setAttribute (сильнее всего) */
-  var sc, col, i3, cl = [['svSeat1t','#ffa726','400'],['svSeat2t','#ffa726','400'],
-    ['svSteert','#fdd835','700'],['svSeat1m','#fdd835','700'],['svSeat2m','#fdd835','700']];
-  for (i3 = 0; i3 < cl.length; i3++){
-    sc = document.getElementById(cl[i3][0]); if (!sc) continue;
-    col = cl[i3];
-    sc.style.fill = col[1]; sc.style.fontWeight = col[2];
-    sc.setAttribute('fill', col[1]); sc.setAttribute('font-weight', col[2]);
-  }
+  /* цвета зон подогрева на схеме — напрямую тем же кодом, что и цифры */
+  var sc;
+  sc = document.getElementById('svSeat1t'); if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; }
+  sc = document.getElementById('svSeat2t'); if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; }
+  sc = document.getElementById('svSteert'); if (sc){ sc.style.fill='#fdd835'; }
+  sc = document.getElementById('svSeat1m'); if (sc){ sc.style.fill='#fdd835'; }
+  sc = document.getElementById('svSeat2m'); if (sc){ sc.style.fill='#fdd835'; }
   var zq;
   zq = document.getElementById('czSeat1'); sc = zq && zq.querySelector('.zlbl');
-  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; sc.setAttribute('fill','#ffa726'); sc.setAttribute('font-weight','400'); }
+  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; }
   zq = document.getElementById('czSeat2'); sc = zq && zq.querySelector('.zlbl');
-  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; sc.setAttribute('fill','#ffa726'); sc.setAttribute('font-weight','400'); }
+  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; }
   var wg = document.getElementById('svWarmG');
   if (d.auto && d.autoSec > 0) {
     document.getElementById('svWarmT').textContent = 'Прогрев: ' + fmt(d.autoSec);
@@ -1791,7 +1787,6 @@ function bleSend(u){
   bleSendRaw(u.substring(1));   // через общую очередь rawQ: команды не конфликтуют с записями настроек
 }
 function blePump(){
-  bleDataMs = Date.now();               // живые данные — сброс сторожа
   var nl;
   while ((nl = bleBuf.indexOf('\n')) >= 0){
     var line = bleBuf.substring(0, nl).replace(/\r/g, '');
@@ -1815,127 +1810,54 @@ function blePump(){
     lastState = s; boardMs = Date.now(); applyState(s);
   }
 }
-function bleFail(d){                    // чистка без забывания: разрешение телефона сохраняется
-  try { d.gatt.disconnect(); } catch(e){}
-  bleDev = null; bleC = null; bleWr = null; bleBuf = '';
-}
-function bleAttach(d){
-  bleDev = d;
-  bleHadSession = true;                 // в этой странице сеанс уже был (сброс — перезагрузкой)
-  if (!d.__bleLst){                    // обработчик разрыва — ровно один на объект устройства
-    d.__bleLst = true;
-    d.addEventListener('gattserverdisconnected', function(){
-      bleOn = false; bleC = null; bleWr = null; bleDataMs = 0; updatePill(); bleUi();
-      try { d.gatt.disconnect(); } catch(e){}   // подчистить залипший GATT-дескриптор
-      if (bleWant) setTimeout(bleAuto, 1500);   // быстрый ретрай после разрыва
-    });
-  }
-  return new Promise(function(resolve, reject){
-    var dead = false;
-    var t = setTimeout(function(){      // сторож: зависший GATT не ждём вечно
-      dead = true;
-      try { d.gatt.disconnect(); } catch(e1){}
-      reject(new Error('gatt timeout'));
-    }, 12000);
-    var att = 0;                        // после разрыва стек телефона доигрывает teardown —
-    function tryConnect(){              // первые попытки могут падать; до 3 раз с паузой
-      if (dead) return;
-      att++;
-      try { d.gatt.disconnect(); } catch(e0){}   // сброс: ОС могла держать полуоткрытое соединение после сна
-      d.gatt.connect().then(function(s){
-        bleC = s; return s.getPrimaryService(BLE_SVC);
-      }).then(function(svc){
-        return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
-      }).then(function(cs){
-        bleWr = cs[1];
-        bleBuf = '';
-        return cs[0].startNotifications().then(function(ch){
-          ch.addEventListener('characteristicvaluechanged', function(ev){
-            bleBuf += new TextDecoder().decode(ev.target.value); blePump();
-          });
-        });
-      }).then(function(){
-        if (dead) return;
-        clearTimeout(t);
-        bleOn = true; bleDataMs = Date.now(); bleHint = ''; rawQ = Promise.resolve(); updatePill(); bleUi();
-        localStorage.setItem('bleWant','1');
-        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // включить подписку платы, она шлёт серию
-        if (lastState) applyState(lastState);
-        resolve();
-      }, function(e){
-        if (dead) return;
-        if (att < 3){ setTimeout(tryConnect, 1200); return; }
-        clearTimeout(t);
-        try { d.gatt.disconnect(); } catch(e2){}
-        bleHint = 'Chrome залип на старом соединении: выгрузите PWA из недавних или вкл/выкл Bluetooth';
-        bleUi();
-        reject(e);
-      });
-    }
-    setTimeout(tryConnect, 400);
-  });
-}
 function bleConnect(){
   if (!('bluetooth' in navigator)){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
   if (bleOn) return;
-  document.getElementById('stBle').textContent = 'переподключение…';
-  function viaGetDevices(){
-    if (navigator.bluetooth.getDevices){
-      navigator.bluetooth.getDevices().then(function(ds){
-        if (ds.length){
-          bleWant = true; localStorage.setItem('bleWant','1');
-          bleAttach(ds[0]).catch(function(e){
-            document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
-          });
-        } else {
-          bleHint = 'Chrome не сохранил доступ к плате — выберите её заново'; bleUi();
-          askDevice();
-        }
-      }).catch(function(){ askDevice(); });
-      return;
-    }
-    bleHint = 'Chrome не поддерживает сохранение устройств — выберите плату заново'; bleUi();
-    askDevice();
-  }
-  if (bleDev){                          // объект после ручного «Отключить» — самый быстрый путь
-    bleWant = true; localStorage.setItem('bleWant','1');
-    bleAttach(bleDev).catch(function(e){
-      bleFail(bleDev);                  // подчистили залипший GATT, разрешение сохранилось
-      viaGetDevices();                  // и сразу тихий путь через getDevices
-    });
-    return;
-  }
-  viaGetDevices();
-}
-function askDevice(){
+  document.getElementById('stBle').textContent = 'подключение…';
   navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
     .then(function(d){
-      bleWant = true; localStorage.setItem('bleWant','1');
-      return bleAttach(d).catch(function(e){
-        document.getElementById('stBle').textContent = 'Плата не ответила — нажмите «Подключить» ещё раз';
+      try { d.gatt.disconnect(); } catch(e){}    // сброс возможного залипшего сеанса прошлой вкладки
+      d.addEventListener('gattserverdisconnected', function(){
+        bleOn = false; bleC = null; bleWr = null; bleBuf = '';
+        updatePill(); bleUi();
+      });
+      return d.gatt.connect().then(function(s){
+        bleC = s; return s.getPrimaryService(BLE_SVC);
+      }).then(function(svc){
+        return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
+      }).then(function(cs){
+        bleWr = cs[1]; bleBuf = '';
+        return cs[0].startNotifications().then(function(ch){
+          ch.addEventListener('characteristicvaluechanged', function(ev){
+            bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+          });
+        });
+      }).then(function(){
+        bleOn = true; rawQ = Promise.resolve(); updatePill(); bleUi();
+        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // плата начинает слать серию
+        if (lastState) applyState(lastState);
       });
     })
     .catch(function(e){
+      bleOn = false; bleC = null; bleWr = null; bleBuf = '';
       document.getElementById('stBle').textContent =
         (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
-        (e && /timeout/i.test(e.message || '')) ? 'Плата не ответила — нажмите «Подключить» ещё раз' :
         'Ошибка: ' + (e && e.message);
+      updatePill(); bleUi();
     });
 }
 function bleDisconnect(){
-  localStorage.removeItem('bleWant');
-  bleWant = false; bleOn = false;
+  bleOn = false;
   try { if (bleC) bleC.disconnect(); } catch(e){}
-  if (bleDev){ try { bleDev.gatt.disconnect(); } catch(e){} }
   bleC = null; bleWr = null; bleBuf = '';
   updatePill(); bleUi();
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
-  document.getElementById('stBle').textContent = bleOn ? (boardAlive() ? 'подключён — данные идут' : 'подключён, данных не видно') : (bleHint || 'не подключён');
+  document.getElementById('stBle').textContent = bleOn ? (boardAlive() ? 'подключён — данные идут' : 'подключён, данных не видно') : 'не подключён';
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
 /* --- AP основной платы: кнопка-тумблер --- */
@@ -1976,7 +1898,9 @@ function bleSendRaw(u){
     if (has) parts.push(enc.encode(cur + '\n'));
   }
   parts.forEach(function(p){
-    rawQ = rawQ.then(function(){ return bleWr.writeValue(p); }).catch(function(){});
+    rawQ = rawQ.then(function(){ return bleWr.writeValue(p); }).catch(function(){
+      bleOn = false; updatePill(); bleUi();   // запись не прошла — связь порвалась, честно показываем
+    });
   });
 }
 function cfgOpen(){
@@ -2344,55 +2268,7 @@ document.addEventListener('visibilitychange', function(){
 });
 mqttAuto();   // подключение при открытии
 
-/* --- автоподключение: BLE (повторы, пока не подключится) --- */
-var bleAutoBusy = false, bleAutoT0 = 0;
-function bleAuto(){
-  if (bleOn || !bleWant || document.hidden) return;
-  if (bleAutoBusy){                              // страховка: зависшая попытка дольше 15 с — сброс
-    if (Date.now() - bleAutoT0 > 15000) bleAutoBusy = false;
-    else return;
-  }
-  if (!('bluetooth' in navigator)) return;
-  bleAutoT0 = Date.now();
-  function viaDev(d){
-    // при неудаче bleDev СОХРАНЯЕМ: следующий ретрай пойдёт по нему без жеста пользователя
-    bleAttach(d).then(function(){ bleAutoBusy = false; },
-                      function(){ bleAutoBusy = false; });
-  }
-  if (bleDev){ bleAutoBusy = true; viaDev(bleDev); return; }
-  if (!navigator.bluetooth.getDevices){
-    bleHint = 'Chrome не сохранил доступ к плате — нажмите Подключить'; bleUi();
-    return;
-  }
-  bleAutoBusy = true;
-  navigator.bluetooth.getDevices().then(function(ds){
-    if (ds.length) viaDev(ds[0]);
-    else {
-      bleAutoBusy = false;
-      bleHint = 'Chrome не сохранил доступ к плате — нажмите Подключить'; bleUi();
-    }
-  }).catch(function(){ bleAutoBusy = false; });
-}
-setInterval(bleAuto, 5000);
-document.addEventListener('visibilitychange', function(){
-  if (document.hidden) return;
-  bleWatchdog();   // фантом рвём сразу после пробуждения, не дожидаясь тика
-  try { if (bleDev && !bleOn) bleDev.gatt.disconnect(); } catch(e){}  // сброс застрявшего GATT после сна телефона
-  bleAuto();
-  refresh();       // если телефон вернулся в зону Wi-Fi платы — сразу ловим direct
-});
-bleAuto();   // подключение при открытии, если раньше подключались
-/* --- сторож живых данных: фантомное «подключено» рвём при тишине 6 с --- */
-function bleWatchdog(){
-  if (!bleOn || !bleDataMs) return;
-  if (Date.now() - bleDataMs <= 6000) return;
-  bleOn = false; bleC = null; bleWr = null; bleDataMs = 0;
-  try { if (bleDev) bleDev.gatt.disconnect(); } catch(e){}
-  bleHint = 'нет данных от платы — переподключаюсь…';
-  updatePill(); bleUi();
-  if (bleWant) setTimeout(bleAuto, 2000);
-}
-setInterval(bleWatchdog, 2000);
+
 
 /* --- свайп-перелистывание: Кнопки <-> Схема --- */
 var swX = 0, swY = 0, swT = 0, swOk = false;
