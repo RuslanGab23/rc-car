@@ -285,7 +285,7 @@ input[type=range].heat::-moz-range-thumb{
 </style>
 </head>
 <body>
-<div id="verTag">v71</div>
+<div id="verTag">v72</div>
 <div class="wrap">
 
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
@@ -1150,7 +1150,8 @@ var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если ф�
 var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
 var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
-var bleOn = false, bleC = null, bleWr = null, bleBuf = '';   // простое BLE: только ручное подключение
+var bleOn = false, bleC = null, bleWr = null, bleBuf = '', bleDev = null;   // v72: bleDev — объект устройства текущей сессии
+var bleManual = false, bleAutoBusy = false;   // bleManual: после ручного «Отключить» авто-ретраи молчат
 function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
@@ -1810,15 +1811,8 @@ function blePump(){
     lastState = s; boardMs = Date.now(); applyState(s);
   }
 }
-/* --- BLE: авто-подключение (v71) --- */
-var bleManual = false, bleTryBusy = false;
-function bleWire(d){                       // подключение и подписка на конкретное устройство
-  try { d.gatt.disconnect(); } catch(e){}    // сброс возможного залипшего сеанса прошлой вкладки
-  d.addEventListener('gattserverdisconnected', function(){
-    bleOn = false; bleC = null; bleWr = null; bleBuf = '';
-    updatePill(); bleUi();
-    if (!bleManual) setTimeout(bleAutoTry, 3000);   // связь рвётся сама — тихо переподключаемся
-  });
+function bleBind(d){                     // общая процедура: сброс, коннект, подписка
+  try { d.gatt.disconnect(); } catch(e){}    // сброс возможного залипшего сеанса
   return d.gatt.connect().then(function(s){
     bleC = s; return s.getPrimaryService(BLE_SVC);
   }).then(function(svc){
@@ -1836,19 +1830,21 @@ function bleWire(d){                       // подключение и подп
     if (lastState) applyState(lastState);
   });
 }
-function bleKnown(){                       // свежий хэндл уже разрешённого устройства
-  if (!('bluetooth' in navigator)) return Promise.resolve(null);
-  return navigator.bluetooth.getDevices()
-    .then(function(ds){ return (ds && ds.length) ? ds[0] : null; })
-    .catch(function(){ return null; });
-}
-function bleAutoTry(){                     // тихая попытка: без окна выбора и без участия человека
-  if (bleOn || bleManual || bleTryBusy || document.hidden || !('bluetooth' in navigator)) return;
-  bleTryBusy = true;
-  bleKnown().then(function(d){
-    if (!d || bleOn){ bleTryBusy = false; return; }
-    bleWire(d).catch(function(){}).then(function(){ bleTryBusy = false; });
+function bleWire(d){                     // обработчик разрыва — один раз на объект устройства
+  if (d.__w) return; d.__w = true;
+  d.addEventListener('gattserverdisconnected', function(){
+    if (!bleOn) return;
+    bleOn = false; bleC = null; bleWr = null; bleBuf = '';
+    updatePill(); bleUi();
+    if (!bleManual) setTimeout(bleAuto, 3000);   // связь пропала сама — тихо пробуем вернуть
   });
+}
+function bleFail(e){
+  bleOn = false; bleC = null; bleWr = null; bleBuf = '';
+  document.getElementById('stBle').textContent =
+    (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
+    'Ошибка: ' + (e && e.message);
+  updatePill(); bleUi();
 }
 function bleConnect(){
   if (!('bluetooth' in navigator)){
@@ -1858,27 +1854,34 @@ function bleConnect(){
   if (bleOn) return;
   bleManual = false;
   document.getElementById('stBle').textContent = 'подключение…';
-  bleKnown().then(function(d){
-    if (bleOn) return;
-    if (d) return bleWire(d).catch(function(){ return bleManualConnect(); });  // тихо, а не вышло — окно выбора
-    return bleManualConnect();
-  });
-}
-function bleManualConnect(){
-  if (bleOn) return;
-  document.getElementById('stBle').textContent = 'подключение…';
-  navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
-    .then(function(d){ return bleWire(d); })
-    .catch(function(e){
-      bleOn = false; bleC = null; bleWr = null; bleBuf = '';
-      document.getElementById('stBle').textContent =
-        (e && e.name === 'NotFoundError') ? 'устройство не выбрано' :
-        'Ошибка: ' + (e && e.message);
-      updatePill(); bleUi();
+  if (bleDev){                                   // устройство сессии знаем — тихий путь
+    bleBind(bleDev).catch(function(){            // не вышло — окно выбора сразу, жест ещё жив
+      navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
+        .then(function(d){ bleDev = d; bleWire(d); return bleBind(d); })
+        .catch(bleFail);
     });
+    return;
+  }
+  // устройства сессии нет — окно выбора открываем немедленно, до любых await
+  navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
+    .then(function(d){ bleDev = d; bleWire(d); return bleBind(d); })
+    .catch(bleFail);
+}
+function bleAuto(){                      // тихое авто-подключение, без окна выбора
+  if (bleManual || bleOn || bleAutoBusy) return;
+  if (!('bluetooth' in navigator)) return;
+  bleAutoBusy = true;
+  var got = bleDev ? Promise.resolve([bleDev])
+                   : (navigator.bluetooth.getDevices ? navigator.bluetooth.getDevices() : Promise.resolve([]));
+  got.then(function(list){
+    if (!list || !list.length || bleOn || bleManual){ bleAutoBusy = false; return; }
+    var d = list[0];
+    bleWire(d); bleDev = d;
+    return bleBind(d);
+  }).catch(function(){}).then(function(){ bleAutoBusy = false; });   // тихо: статус покажет bleUi
 }
 function bleDisconnect(){
-  bleManual = true;   // отключился сам — авто-подключение молчит до следующего «Подключить»
+  bleManual = true;              // отключились сами — авто-механизм молчит до следующего «Подключить»
   bleOn = false;
   try { if (bleC) bleC.disconnect(); } catch(e){}
   bleC = null; bleWr = null; bleBuf = '';
@@ -1902,6 +1905,10 @@ function apToggle(){
   cmd('/ap?on=' + (next ? 1 : 0));
 }
 document.getElementById('connPill').addEventListener('click', openConnDlg);
+setInterval(bleAuto, 5000);                       // тихая попытка каждые 5 с
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) bleAuto();                // вернулись в приложение — сразу пробуем
+});
 
 // ================= НАСТРОЙКИ ПО BLE =================
 var cfgAuthOk=false, cfgCur='', cfgData={}, cfgRssi=[], cfgPkeDel=[], cfgPendAct=[];
@@ -2293,11 +2300,9 @@ function mqttAuto(){
 setInterval(mqttAuto, 10000);
 window.addEventListener('online', function(){ mqttAuto(); });
 document.addEventListener('visibilitychange', function(){
-  if (!document.hidden){ bleAutoTry(); mqttAuto(); }
+  if (!document.hidden) mqttAuto();
 });
-setInterval(bleAutoTry, 5000);   // ретрай тихого BLE-подключения каждые 5 с
-bleAutoTry();                    // попытка при открытии страницы
-mqttAuto();   // подключение брокера при открытии
+mqttAuto();   // подключение при открытии
 
 
 
