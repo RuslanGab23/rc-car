@@ -42,11 +42,12 @@ h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#38bdf8;text-align:c
   justify-content:center;gap:6px;flex-direction:column}
 .btn svg{width:17px;height:17px;flex:none}
 .btn .sub{font-size:.8em;font-weight:600;color:inherit;opacity:.85;min-height:1em}
-/* Подогрев: подпись оранжевая, статус (таймер/проценты) жёлтым — на кнопках и на схеме */
-#seat1 > div:first-child, #seat2 > div:first-child { color:#ffa726; font-weight:400; }
-#steer { color:#ffa726; font-weight:400; }
+/* Подогрев: подпись спокойная, статус (таймер/проценты) жёлтым */
+#seat1 > div:first-child, #seat2 > div:first-child { font-weight:400; color:#ffa726; }
+#steer { font-weight:400; color:#ffa726; }
 #steer .sub { font-weight:600; }
 #seat1t,#seat2t,#steert { color:#fdd835; opacity:1; }
+/* Схема: сиденья и руль — проценты и таймеры жёлтые, надписи оранжевые */
 #svSeat1t,#svSeat2t,#svSteert { fill:#fdd835; }
 #czSeat1 .zlbl,#czSeat2 .zlbl { fill:#ffa726; }
 .btn:hover{border-color:var(--blue);background:#20203a}
