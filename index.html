@@ -48,8 +48,8 @@ h2{font-size:1.1em;margin-bottom:14px;font-weight:600;color:#38bdf8;text-align:c
 #steer .sub { font-weight:600; }
 #seat1t,#seat2t,#steert { color:#fdd835; opacity:1; }
 /* Схема: сиденья и руль — проценты и таймеры жёлтые, надписи оранжевые */
-#svSeat1t,#svSeat2t,#svSteert,#svSeat1m,#svSeat2m { fill:#fdd835 !important; }
-#czSeat1 .zlbl,#czSeat2 .zlbl { fill:#ffa726 !important; }
+#svSeat1t,#svSeat2t,#svSteert { fill:#fdd835; }
+#czSeat1 .zlbl,#czSeat2 .zlbl { fill:#ffa726; }
 .btn:hover{border-color:var(--blue);background:#20203a}
 .btn:active{transform:scale(.96)}
 .btn.teal.on{border-color:var(--teal);background:#123c42;color:var(--teal)}
@@ -268,6 +268,19 @@ input[type=range].heat::-moz-range-thumb{
 #carArt{pointer-events:none}
 @keyframes hazFlash{0%,49%{opacity:1}50%,100%{opacity:.12}}
 .hzflash .ic{animation:hazFlash .5s steps(1) infinite}
+
+/* --- сиденья и руль на схеме: оранжевая тема (последний блок, вне каскадных споров) --- */
+.cz.s1 circle,.cz.s1 rect,.cz.s2 circle,.cz.s2 rect,
+.cz.whl circle,.cz.whl rect{stroke:#ffa726 !important}
+.cz.s1 .ic,.cz.s2 .ic,.cz.whl .ic{stroke:#ffa726 !important}
+.cz.s1 .icf,.cz.s2 .icf,.cz.whl .icf{fill:#ffa726 !important}
+.cz.s1 .pct,.cz.s2 .pct,.cz.whl .pct{fill:#ffa726 !important;font-weight:400 !important}
+.cz.s1 .tmt,.cz.s2 .tmt,.cz.whl .tmt{fill:#fdd835 !important}
+.cz.s1 .zlbl,.cz.s2 .zlbl{fill:#ffa726 !important;font-weight:400 !important;letter-spacing:.5px}
+.cz.s1.on circle,.cz.s1.on rect,.cz.s2.on circle,.cz.s2.on rect,
+.cz.whl.on circle,.cz.whl.on rect{fill:rgba(255,167,38,.30) !important;stroke:#ffb74d !important}
+.cz.s1.on .ic,.cz.s2.on .ic,.cz.whl.on .ic{stroke:#ffe0b2 !important}
+.cz.s1.on .icf,.cz.s2.on .icf,.cz.whl.on .icf{fill:#ffe0b2 !important}
 </style>
 </head>
 <body>
@@ -276,6 +289,7 @@ input[type=range].heat::-moz-range-thumb{
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
 <div id="connPill">офлайн</div>
 <div id="voltPill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg><span id="vbat">—</span>V</div>
+<div id="verTag" style="position:fixed;bottom:6px;left:10px;z-index:31;font-size:10px;color:#6a6a8a;pointer-events:none;opacity:.8">v68</div>
 <div id="pageBtns">
 
 <button id="bigbtn" class="bigbtn" title="Короткое нажатие: прогрев/всё выкл. Удержание: выкл. только зажигание">
@@ -984,8 +998,8 @@ l115 30 635 3 635 2 90 -28 c218 -66 555 -31 635 67 37 46 53 150 38 247 -17
 <g id="czWind" class="cz glass" onclick="defrost(1)" transform="translate(-4.3,-37.0)"><g class="zin"><rect x="385.25" y="310.75" width="265.5" height="41.5" rx="20.75"/><g class="ic" transform="translate(518,331.5)"><path class="ic" d="M-11,-8 L-8.5,6 a8.5,4.5 0 0 0 17,0 L11,-8"/><path class="ic" d="M-4.5,-3 c-1.2,3 1.2,4 0,7"/><path class="ic" d="M0,-3.5 c-1.2,3 1.2,4 0,7.5"/><path class="ic" d="M4.5,-3 c-1.2,3 1.2,4 0,7"/></g><text id="svDfrFt" class="tmt" x="518" y="341" text-anchor="middle"></text></g></g></g>
 <g id="czRear" class="cz glass" onclick="defrost(2)" transform="translate(-8.7,6.9)"><g class="zin"><rect x="407" y="708" width="230" height="51" rx="25.5"/><g class="ic" transform="translate(522,733.5)"><rect class="ic" x="-10" y="-7" width="20" height="14" rx="4"/><path class="ic" d="M-4.5,-3.5 c-1.2,2.5 1.2,3.5 0,7"/><path class="ic" d="M0,-3.5 c-1.2,2.5 1.2,3.5 0,7"/><path class="ic" d="M4.5,-3.5 c-1.2,2.5 1.2,3.5 0,7"/></g><text id="svDfrRt" class="tmt" x="522" y="743" text-anchor="middle"></text></g></g></g>
 <g id="czTrunk" class="cz trk"  onclick="cmd('/trunk')" transform="translate(-42.5,60.7)"><g class="zin"><rect x="466.3" y="817.95" width="179.4" height="49.3" rx="10"/><g class="ic" transform="translate(556.0,842.6)"><path class="ic" d="M-10,4 h-2 v-5 l2.5,-4 h10 l3.5,4 v5 h-2"/><circle class="ic" cx="-6" cy="4" r="1.4"/><circle class="ic" cx="4.5" cy="4" r="1.4"/><path class="ic" d="M5,-5 l2.5,-4"/></g></g></g></g>
-<g id="czSeat1" class="cz s1" onclick="openHeat(1)" transform="translate(33.7,-22.7)"><g class="zin"><rect x="361.6" y="451.94" width="83.8" height="87.92" rx="41.9"/><g class="ic" transform="translate(403.5,495.9)"><text class="pct" id="svSeat1t" text-anchor="middle" dy="4"></text><text class="zlbl" y="26" text-anchor="middle">ВОДИТЕЛЬ</text></g><text id="svSeat1m" class="tmt" x="403.5" y="560" text-anchor="middle"></text></g></g></g>
-<g id="czSeat2" class="cz s2" onclick="openHeat(2)" transform="translate(-22.1,-25.4)"><g class="zin"><rect x="569.6" y="454.12" width="82.8" height="87.36" rx="41.4"/><g class="ic" transform="translate(611.0,497.8)"><text class="pct" id="svSeat2t" text-anchor="middle" dy="4"></text><text class="zlbl" y="26" text-anchor="middle">ПАССАЖИР</text></g><text id="svSeat2m" class="tmt" x="611.0" y="560" text-anchor="middle"></text></g></g></g>
+<g id="czSeat1" class="cz s1" onclick="openHeat(1)" transform="translate(33.7,-22.7)"><g class="zin"><rect x="361.6" y="451.94" width="83.8" height="87.92" rx="41.9"/><g class="ic" transform="translate(403.5,495.9)"><text class="pct" id="svSeat1t" text-anchor="middle" dy="4" fill="#ffa726" style="font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" fill="#ffa726" style="font-weight:400">ВОДИТЕЛЬ</text></g><text id="svSeat1m" class="tmt" x="403.5" y="560" text-anchor="middle"></text></g></g></g>
+<g id="czSeat2" class="cz s2" onclick="openHeat(2)" transform="translate(-22.1,-25.4)"><g class="zin"><rect x="569.6" y="454.12" width="82.8" height="87.36" rx="41.4"/><g class="ic" transform="translate(611.0,497.8)"><text class="pct" id="svSeat2t" text-anchor="middle" dy="4" fill="#ffa726" style="font-weight:400"></text><text class="zlbl" y="26" text-anchor="middle" fill="#ffa726" style="font-weight:400">ПАССАЖИР</text></g><text id="svSeat2m" class="tmt" x="611.0" y="560" text-anchor="middle"></text></g></g></g>
 <g id="czSteer" class="cz whl" onclick="openHeat(3)" transform="translate(448.5,415.1) scale(0.90) translate(-448.5,-415.1) translate(-10.3,-65.2)"><g class="zin"><rect x="402.65" y="386.9" width="91.7" height="56.4" rx="28.2"/><g class="ic" transform="translate(448.5,415.1)"><circle class="ic" r="9"/><circle class="ic" r="2.6"/><path class="ic" d="M-8.7,-2.5 h17.4 M0,2.6 V9"/></g><text id="svSteert" class="tmt" x="448.5" y="469.1" text-anchor="middle"></text></g></g></g>
 <g id="czRadio" class="cz rd"  onclick="cmd('/radio')" transform="translate(-258.1,-344.5)"><g class="zin"><rect x="642.3" y="562.7" width="74.8" height="37.4" rx="10"/><g class="ic" transform="translate(679.7,581.4)"><rect class="ic" x="-10" y="-7" width="20" height="14" rx="3"/><circle class="ic" cx="-4" cy="0" r="3"/><path class="ic" d="M3,-2 h5 M3,2 h5"/></g></g></g></g>
 <g id="czIgn" class="cz ig"  onclick="cmd('/ign')" transform="translate(-73.3,-420.8)"><g class="zin"><rect x="642.3" y="638.7" width="74.8" height="37.4" rx="10"/><g class="ic" transform="translate(679.7,657.4)"><path class="icf" d="M3,-12 L-7,2 H-1 L-3,12 L7,-2 H1 Z"/></g></g></g></g>
@@ -1339,20 +1353,25 @@ function svgSync(d){
   var p3 = d.steer || 0, s3 = d.stsec || 0;
   document.getElementById('svSteert').textContent =
     p3 > 0 ? (p3 + '%' + (s3 > 0 ? ' · ' + fmt(s3) : '')) : '';
+  /* цвета зон подогрева на схеме — тройной путь: style + setAttribute (сильнее всего) */
+  var sc, col, i3, cl = [['svSeat1t','#ffa726','400'],['svSeat2t','#ffa726','400'],
+    ['svSteert','#fdd835','700'],['svSeat1m','#fdd835','700'],['svSeat2m','#fdd835','700']];
+  for (i3 = 0; i3 < cl.length; i3++){
+    sc = document.getElementById(cl[i3][0]); if (!sc) continue;
+    col = cl[i3];
+    sc.style.fill = col[1]; sc.style.fontWeight = col[2];
+    sc.setAttribute('fill', col[1]); sc.setAttribute('font-weight', col[2]);
+  }
+  var zq;
+  zq = document.getElementById('czSeat1'); sc = zq && zq.querySelector('.zlbl');
+  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; sc.setAttribute('fill','#ffa726'); sc.setAttribute('font-weight','400'); }
+  zq = document.getElementById('czSeat2'); sc = zq && zq.querySelector('.zlbl');
+  if (sc){ sc.style.fill='#ffa726'; sc.style.fontWeight='400'; sc.setAttribute('fill','#ffa726'); sc.setAttribute('font-weight','400'); }
   var wg = document.getElementById('svWarmG');
   if (d.auto && d.autoSec > 0) {
     document.getElementById('svWarmT').textContent = 'Прогрев: ' + fmt(d.autoSec);
     wg.style.display = '';
   } else wg.style.display = 'none';
-  /* цвета зон сидений и руля на схеме — inline, вне каскада */
-  ['czSeat1','czSeat2','czSteer'].forEach(function(zid){
-    var z = document.getElementById(zid);
-    if (!z) return;
-    var q;
-    q = z.querySelector('.pct');  if (q) q.style.fill = '#fdd835';
-    q = z.querySelector('.tmt');  if (q) q.style.fill = '#fdd835';
-    q = z.querySelector('.zlbl'); if (q) q.style.fill = '#ffa726';
-  });
 }
 /* кнопка пуска на схеме — та же логика, что у bigbtn */
 (function(){
@@ -1822,6 +1841,7 @@ function bleAttach(d){
     function tryConnect(){              // первые попытки могут падать; до 3 раз с паузой
       if (dead) return;
       att++;
+      try { d.gatt.disconnect(); } catch(e0){}   // сброс: ОС могла держать полуоткрытое соединение после сна
       d.gatt.connect().then(function(s){
         bleC = s; return s.getPrimaryService(BLE_SVC);
       }).then(function(svc){
@@ -1847,6 +1867,8 @@ function bleAttach(d){
         if (att < 3){ setTimeout(tryConnect, 1200); return; }
         clearTimeout(t);
         try { d.gatt.disconnect(); } catch(e2){}
+        bleHint = 'Chrome залип на старом соединении: выгрузите PWA из недавних или вкл/выкл Bluetooth';
+        bleUi();
         reject(e);
       });
     }
@@ -2355,6 +2377,7 @@ setInterval(bleAuto, 5000);
 document.addEventListener('visibilitychange', function(){
   if (document.hidden) return;
   bleWatchdog();   // фантом рвём сразу после пробуждения, не дожидаясь тика
+  try { if (bleDev && !bleOn) bleDev.gatt.disconnect(); } catch(e){}  // сброс застрявшего GATT после сна телефона
   bleAuto();
   refresh();       // если телефон вернулся в зону Wi-Fi платы — сразу ловим direct
 });
