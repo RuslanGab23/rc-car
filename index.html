@@ -285,7 +285,7 @@ input[type=range].heat::-moz-range-thumb{
 </style>
 </head>
 <body>
-<div id="verTag">v69</div>
+<div id="verTag">v71</div>
 <div class="wrap">
 
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
@@ -1810,37 +1810,65 @@ function blePump(){
     lastState = s; boardMs = Date.now(); applyState(s);
   }
 }
+/* --- BLE: авто-подключение (v71) --- */
+var bleManual = false, bleTryBusy = false;
+function bleWire(d){                       // подключение и подписка на конкретное устройство
+  try { d.gatt.disconnect(); } catch(e){}    // сброс возможного залипшего сеанса прошлой вкладки
+  d.addEventListener('gattserverdisconnected', function(){
+    bleOn = false; bleC = null; bleWr = null; bleBuf = '';
+    updatePill(); bleUi();
+    if (!bleManual) setTimeout(bleAutoTry, 3000);   // связь рвётся сама — тихо переподключаемся
+  });
+  return d.gatt.connect().then(function(s){
+    bleC = s; return s.getPrimaryService(BLE_SVC);
+  }).then(function(svc){
+    return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
+  }).then(function(cs){
+    bleWr = cs[1]; bleBuf = '';
+    return cs[0].startNotifications().then(function(ch){
+      ch.addEventListener('characteristicvaluechanged', function(ev){
+        bleBuf += new TextDecoder().decode(ev.target.value); blePump();
+      });
+    });
+  }).then(function(){
+    bleOn = true; rawQ = Promise.resolve(); updatePill(); bleUi();
+    try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // плата начинает слать серию
+    if (lastState) applyState(lastState);
+  });
+}
+function bleKnown(){                       // свежий хэндл уже разрешённого устройства
+  if (!('bluetooth' in navigator)) return Promise.resolve(null);
+  return navigator.bluetooth.getDevices()
+    .then(function(ds){ return (ds && ds.length) ? ds[0] : null; })
+    .catch(function(){ return null; });
+}
+function bleAutoTry(){                     // тихая попытка: без окна выбора и без участия человека
+  if (bleOn || bleManual || bleTryBusy || document.hidden || !('bluetooth' in navigator)) return;
+  bleTryBusy = true;
+  bleKnown().then(function(d){
+    if (!d || bleOn){ bleTryBusy = false; return; }
+    bleWire(d).catch(function(){}).then(function(){ bleTryBusy = false; });
+  });
+}
 function bleConnect(){
   if (!('bluetooth' in navigator)){
     document.getElementById('stBle').textContent = 'Web Bluetooth не поддерживается этим браузером';
     return;
   }
   if (bleOn) return;
+  bleManual = false;
+  document.getElementById('stBle').textContent = 'подключение…';
+  bleKnown().then(function(d){
+    if (bleOn) return;
+    if (d) return bleWire(d).catch(function(){ return bleManualConnect(); });  // тихо, а не вышло — окно выбора
+    return bleManualConnect();
+  });
+}
+function bleManualConnect(){
+  if (bleOn) return;
   document.getElementById('stBle').textContent = 'подключение…';
   navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] })
-    .then(function(d){
-      try { d.gatt.disconnect(); } catch(e){}    // сброс возможного залипшего сеанса прошлой вкладки
-      d.addEventListener('gattserverdisconnected', function(){
-        bleOn = false; bleC = null; bleWr = null; bleBuf = '';
-        updatePill(); bleUi();
-      });
-      return d.gatt.connect().then(function(s){
-        bleC = s; return s.getPrimaryService(BLE_SVC);
-      }).then(function(svc){
-        return Promise.all([svc.getCharacteristic(BLE_TX), svc.getCharacteristic(BLE_RX)]);
-      }).then(function(cs){
-        bleWr = cs[1]; bleBuf = '';
-        return cs[0].startNotifications().then(function(ch){
-          ch.addEventListener('characteristicvaluechanged', function(ev){
-            bleBuf += new TextDecoder().decode(ev.target.value); blePump();
-          });
-        });
-      }).then(function(){
-        bleOn = true; rawQ = Promise.resolve(); updatePill(); bleUi();
-        try { bleWr.writeValue(new TextEncoder().encode('\n')); } catch(e){}   // плата начинает слать серию
-        if (lastState) applyState(lastState);
-      });
-    })
+    .then(function(d){ return bleWire(d); })
     .catch(function(e){
       bleOn = false; bleC = null; bleWr = null; bleBuf = '';
       document.getElementById('stBle').textContent =
@@ -1850,6 +1878,7 @@ function bleConnect(){
     });
 }
 function bleDisconnect(){
+  bleManual = true;   // отключился сам — авто-подключение молчит до следующего «Подключить»
   bleOn = false;
   try { if (bleC) bleC.disconnect(); } catch(e){}
   bleC = null; bleWr = null; bleBuf = '';
@@ -2264,9 +2293,11 @@ function mqttAuto(){
 setInterval(mqttAuto, 10000);
 window.addEventListener('online', function(){ mqttAuto(); });
 document.addEventListener('visibilitychange', function(){
-  if (!document.hidden) mqttAuto();
+  if (!document.hidden){ bleAutoTry(); mqttAuto(); }
 });
-mqttAuto();   // подключение при открытии
+setInterval(bleAutoTry, 5000);   // ретрай тихого BLE-подключения каждые 5 с
+bleAutoTry();                    // попытка при открытии страницы
+mqttAuto();   // подключение брокера при открытии
 
 
 
