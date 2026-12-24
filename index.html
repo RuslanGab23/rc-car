@@ -1087,7 +1087,7 @@ l115 30 635 3 635 2 90 -28 c218 -66 555 -31 635 67 37 46 53 150 38 247 -17
   <div class="modal">
     <div class="m-title">Подключение</div>
     <div class="row" id="rowBroker">
-      <div><b>Брокер</b><small id="stBroker">не подключён</small><small id="stBdata"></small></div>
+      <div><b>Брокер</b><small id="stBroker">не подключён</small><small id="stBdata"></small><small id="stBerr" style="color:#ef5350;display:block"></small></div>
       <div class="rbtns">
         <button class="c-set" onclick="openAppCfg()">Настройки</button>
         <button class="c-bconn" id="btnBconn" onclick="toggleBroker()">Подключить</button>
@@ -1149,10 +1149,13 @@ var steerStat = 0;
 var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если файл открыт не с платы
 var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
-var boardMs = 0;                 // время последнего ЖИВОГО сообщения от платы
+var bleMs = 0, mqttMs = 0;       // v75: свежесть данных РАЗДЕЛЬНО — по BLE и по брокеру
+var mqttErr = '', mqttEverUp = false;   // v75: последняя ошибка брокера и был ли хоть один коннект
 var bleOn = false, bleC = null, bleWr = null, bleBuf = '', bleDev = null;   // v72: bleDev — объект устройства текущей сессии
 var bleManual = false, bleAutoBusy = false;   // bleManual: после ручного «Отключить» авто-ретраи молчат
-function boardAlive(){ return direct || (Date.now() - boardMs < 4000); }
+function bleAlive(){ return Date.now() - bleMs < 4000; }
+function mqttAlive(){ return Date.now() - mqttMs < 4000; }
+function boardAlive(){ return direct || bleAlive() || mqttAlive(); }   // жив хоть один канал
 var cfg = {};
 try { cfg = JSON.parse(localStorage.getItem('carapp') || '{}'); } catch(e) { cfg = {}; }
 if (!cfg.server) cfg.server = 'wss://m7.wqtt.ru:23351';
@@ -1177,8 +1180,8 @@ function updatePill(){
   var p = document.getElementById('connPill');
   p.className = '';
   if (direct){ p.textContent = 'напрямую'; p.classList.add('direct'); }
-  else if (bleOn && boardAlive()){ p.textContent = 'BLE'; p.classList.add('ble'); }
-  else if (cloudUp && boardAlive()){ p.textContent = 'брокер'; p.classList.add('broker'); }
+  else if (bleOn && bleAlive()){ p.textContent = 'BLE'; p.classList.add('ble'); }
+  else if (cloudUp && mqttAlive()){ p.textContent = 'брокер'; p.classList.add('broker'); }
   else if (bleOn){ p.textContent = 'BLE'; p.classList.add('ble', 'blink'); }
   else if (cloudUp){ p.textContent = 'брокер'; p.classList.add('blink'); }
   else p.textContent = 'офлайн';
@@ -1713,21 +1716,29 @@ function connectMqtt(){
       connectTimeout: 6000
     });
     mqttC.on('connect', function(){
-      cloudUp = true; boardMs = 0; updatePill(); connUi();
+      cloudUp = true; mqttMs = 0; mqttErr = ''; updatePill(); connUi();
+      mqttEverUp = true;
       mqttC.subscribe(topicBase() + '/state/#');
       mqttC.publish(topicBase() + '/cmd', 'mqtt_now');
       document.getElementById('bstatus').textContent = 'Подключено. Топики: ' + topicBase() + '/cmd и /state/all';
     });
-    mqttC.on('close', function(){ cloudUp = false; boardMs = 0; updatePill(); });
-    mqttC.on('offline', function(){ cloudUp = false; boardMs = 0; updatePill(); });
+    mqttC.on('close', function(){
+      cloudUp = false; mqttMs = 0; updatePill();
+      mqttErr = mqttEverUp ? 'соединение с брокером оборвалось' : 'связь с брокером потеряна';
+    });
+    mqttC.on('offline', function(){
+      cloudUp = false; mqttMs = 0; updatePill();
+      if (!mqttErr) mqttErr = 'связь с брокером потеряна';
+    });
     mqttC.on('error', function(e){
-      cloudUp = false; updatePill();
-      document.getElementById('bstatus').textContent = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
+      cloudUp = false; mqttMs = 0; updatePill();
+      mqttErr = 'Ошибка: ' + (e && e.message ? e.message : 'нет связи');
+      document.getElementById('bstatus').textContent = mqttErr;
     });
     mqttC.on('message', function(t, m, pkt){
       if (t === topicBase() + '/state/all'){
         if (pkt && pkt.retain) return;   // retained-старьё зелёный не зажигает
-        boardMs = Date.now();
+        mqttMs = Date.now();
         try{
           lastState = JSON.parse(m.toString());
           if (!direct) applyState(lastState);
@@ -1764,20 +1775,20 @@ function openConnDlg(){
   document.getElementById('connOverlay').classList.remove('hidden');
 }
 function connUi(){
-  var on = cloudUp, live = boardAlive();
+  var on = cloudUp, live = mqttAlive();
   document.getElementById('rowBroker').classList.toggle('on', on && live);
   document.getElementById('stBroker').textContent = on ? (live ? 'подключён к плате (через брокер)' : 'подключён к брокеру — плата молчит') : 'не подключён';
-  document.getElementById('stBdata').textContent = on ? (boardMs ? 'данные от платы: ' + Math.round((Date.now() - boardMs) / 1000) + ' с назад' : 'данных от платы ещё не было') : '';
+  document.getElementById('stBdata').textContent = on ? (mqttMs ? 'данные от платы (по брокеру): ' + Math.round((Date.now() - mqttMs) / 1000) + ' с назад' : 'данных от платы по брокеру ещё не было') : '';
+  document.getElementById('stBerr').textContent = mqttErr;
   document.getElementById('btnBconn').textContent = on ? 'Отключить' : 'Подключить';
 }
 function toggleBroker(){
   if (cloudUp && mqttC){
     brokerAuto = false;
-    mqttC.end(true); mqttC = null; cloudUp = false; boardMs = 0; updatePill(); connUi();
+    mqttC.end(true); mqttC = null; cloudUp = false; mqttMs = 0; mqttErr = ''; updatePill(); connUi();
   } else {
     brokerAuto = true;
-    connectMqtt();
-    document.getElementById('connOverlay').classList.add('hidden');  // коннект идёт в фоне
+    connectMqtt();   // коннект идёт у тебя на глазах: окно открыто, статус и ошибка обновляются раз в секунду
   }
 }
 /* --- BLE: Nordic UART, те же строки команд, что в топике cmd --- */
@@ -1796,7 +1807,7 @@ function blePump(){
     if (line.indexOf('#CFG|')===0){ cfgHandle(line); continue; }
     var j = null; try { j = JSON.parse(line); } catch(e) { continue; }
     if ('seat1' in j || 'steer' in j){        // полное состояние — как из брокера
-      lastState = j; boardMs = Date.now(); if (j.rssi) cfgRssi = j.rssi; applyState(j); if (cfgCur==='pke') cfgRssiUi();
+      lastState = j; bleMs = Date.now(); if (j.rssi) cfgRssi = j.rssi; applyState(j); if (cfgCur==='pke') cfgRssiUi();
       continue;
     }
     // краткий JSON моста: мержим его поля в последнее полное состояние
@@ -1808,7 +1819,7 @@ function blePump(){
     if ('warm' in j) s.gen = j.warm;
     if ('low' in j || 'park' in j || 'hz' in j)
       s.light = (j.low ? 1 : 0) | (j.park ? 2 : 0) | (j.hz ? 4 : 0);
-    lastState = s; boardMs = Date.now(); applyState(s);
+    lastState = s; bleMs = Date.now(); applyState(s);
   }
 }
 function bleBind(d){                     // общая процедура: сброс, коннект, подписка
@@ -1889,7 +1900,7 @@ function bleDisconnect(){
 }
 function bleUi(){
   document.getElementById('rowBle').classList.toggle('on', bleOn);
-  document.getElementById('stBle').textContent = bleOn ? (boardAlive() ? 'подключён — данные идут' : 'подключён, данных не видно') : 'не подключён';
+  document.getElementById('stBle').textContent = bleOn ? (bleAlive() ? 'подключён — данные идут' : 'подключён, данных не видно') : 'не подключён';
   document.getElementById('btnBle').textContent = bleOn ? 'Отключить' : 'Подключить';
 }
 /* --- AP основной платы: кнопка-тумблер --- */
