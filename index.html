@@ -285,7 +285,7 @@ input[type=range].heat::-moz-range-thumb{
 </style>
 </head>
 <body>
-<div id="verTag">v73</div>
+<div id="verTag">v77</div>
 <div class="wrap">
 
 <div class="pills"><div id="pgBtns" class="on" onclick="showPage('btns')">Кнопки</div><div id="pgSvg" onclick="showPage('svg')">Схема</div></div>
@@ -1149,8 +1149,8 @@ var steerStat = 0;
 var BOARD_BASE = "";   // впиши сюда "http://192.168.x.x", если файл открыт не с платы
 var BASE = BOARD_BASE || ((location.protocol.indexOf('http') === 0 && location.hostname.indexOf('192.168.4.') !== 0) ? '' : (location.protocol.indexOf('http') === 0 ? '' : 'http://192.168.4.1'));
 var direct = false, cloudUp = false, mqttC = null, lastState = null;
-var bleMs = 0, mqttMs = 0;       // v75: свежесть данных РАЗДЕЛЬНО — по BLE и по брокеру
-var mqttErr = '', mqttEverUp = false;   // v75: последняя ошибка брокера и был ли хоть один коннект
+var bleMs = 0, mqttMs = 0;       // v77: свежесть данных РАЗДЕЛЬНО — по BLE и по брокеру
+var mqttErr = '', mqttEverUp = false;   // v77: последняя ошибка брокера и был ли хоть один коннект
 var bleOn = false, bleC = null, bleWr = null, bleBuf = '', bleDev = null;   // v72: bleDev — объект устройства текущей сессии
 var bleManual = false, bleAutoBusy = false;   // bleManual: после ручного «Отключить» авто-ретраи молчат
 function bleAlive(){ return Date.now() - bleMs < 4000; }
@@ -2367,7 +2367,7 @@ setInterval(pendTick, 1000);
 <script>
 /* --- самопроверка версии: если кэш выдал старый файл — чистим кэш и перезагружаемся --- */
 (function(){
-  var VER = 'v73';
+  var VER = 'v77';
   fetch(location.pathname.split('/').pop() + '?_v=' + VER, {cache:'no-store'})
     .then(function(r){ return r.text(); })
     .then(function(t){
